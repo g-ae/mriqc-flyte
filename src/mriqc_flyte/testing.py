@@ -26,9 +26,17 @@ import os
 from pathlib import Path
 from typing import Any
 
+import nibabel as nb
+import numpy as np
 from nipype.interfaces.base.support import Bunch
 from nipype.interfaces.base.traits_extension import isdefined
 from nipype.utils.filemanip import loadpkl
+
+
+def _load(img):
+    """Load a NIfTI path; pass a nibabel image through."""
+    return nb.load(img) if isinstance(img, (str, os.PathLike)) else img
+
 
 # Where the baseline was made, so where its result files say their inputs and outputs are
 BASELINE_ROOT = "/baseline"
@@ -79,3 +87,22 @@ def baseline_node(run: str, subworkflow: str, node: str) -> dict[str, Any]:
         "inputs": result.inputs,
         "outputs": outputs_defined,
     }
+
+
+def assert_images_close(a, b, rtol: float, atol: float) -> None:
+    """Assert that two images have the same shape and affine, and data within tolerance.
+
+    ``a`` is the reference: each voxel must satisfy ``abs(b - a) <= atol + rtol * abs(a)``.
+    """
+    img_a, img_b = _load(a), _load(b)
+
+    # compare shapes
+    assert img_a.shape == img_b.shape, f"different shapes: {img_a.shape} and {img_b.shape}"
+
+    # compare affines
+    assert np.allclose(img_a.affine, img_b.affine, rtol, atol), "different affines"
+
+    # compare data
+    np.testing.assert_allclose(
+        img_a.get_fdata(), img_b.get_fdata(), rtol, atol, err_msg="different data"
+    )
