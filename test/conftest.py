@@ -29,6 +29,7 @@ import os
 import flyte
 import pytest
 
+
 @pytest.fixture(scope="session", autouse=True)
 def flyte_init():
     """Initialise Flyte once, as creating a ``File`` outside a task needs it."""
