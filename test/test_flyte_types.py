@@ -22,7 +22,11 @@
 #
 """Tests for types that the Flyte tasks return."""
 
+import typing
+from dataclasses import dataclass
+
 import flyte
+import pytest
 from flyte.io import File
 
 env = flyte.TaskEnvironment(name="types")
@@ -113,4 +117,88 @@ def test_tuple():
         len(run.outputs()) == 2
         and run.outputs()[0] == test_val
         and run.outputs()[1] == str(test_val)
+    )
+
+
+# Scan dataclass
+@dataclass(frozen=True)
+class Scan:
+    in_file: File
+    bids_relpath: str
+
+
+@env.task
+def scan_dataclass(dc: Scan) -> Scan:
+    return dc
+
+
+def test_scan_dataclass(tmp_path):
+    scan = Scan(in_file=get_test_file(tmp_path), bids_relpath=str(tmp_path / "test.nii.gz"))
+
+    out = flyte.run(scan_dataclass, dc=scan).outputs()[0]
+
+    assert (
+        isinstance(out, Scan)
+        and scan.in_file.path == out.in_file.path
+        and scan.bids_relpath == out.bids_relpath
+    )
+
+
+# frozen dataclass holding a Scan, a list[File] and a metadata: dict[str, Any]
+@dataclass(frozen=True)
+class Frozen:
+    scan: Scan
+    listfile: list[File]
+    metadata: dict[str, typing.Any]
+
+
+@env.task
+def frozen_dataclass(fd: Frozen) -> Frozen:
+    return fd
+
+
+def test_frozen_dataclass(tmp_path):
+    # flyte can't serialize Path so str() is needed
+    scan = Scan(get_test_file(tmp_path), str(tmp_path / "test.nii.gz"))
+    listfile = [get_test_file(tmp_path)]
+    metadata = {
+        "RepetitionTime": 2.3,
+        "FlipAngle": 9,
+        "Manufacturer": "Siemens",
+        "SliceTiming": [0.0, 1.15],
+        "PhaseEncodingDirection": None,
+    }
+    fd = Frozen(scan, listfile, metadata)
+
+    out = flyte.run(frozen_dataclass, fd=fd).outputs()[0]
+
+    assert (
+        fd.scan.in_file.path == out.scan.in_file.path
+        and fd.metadata["SliceTiming"][0] == out.metadata["SliceTiming"][0]
+        and isinstance(out.metadata["FlipAngle"], int)
+    )
+
+
+# bare dict[str, Any]
+@env.task
+def bare_dict(d: dict[str, typing.Any]) -> dict[str, typing.Any]:
+    return d
+
+
+@pytest.mark.xfail(reason="Cannot pickle None Value")
+# Solution could be to have Flyte task return a `dict[str, Any | None]`.
+# Dataclasses work because they are fully supported by Flyte.""",
+def test_bare_dict():
+    d = {
+        "RepetitionTime": 2.3,
+        "FlipAngle": 9,
+        "Manufacturer": "Siemens",
+        "SliceTiming": [0.0, 1.15],
+        "PhaseEncodingDirection": None,
+    }
+
+    out = flyte.run(bare_dict, d=d).outputs()[0]
+
+    assert (
+        d["Manufacturer"] == out["Manufacturer"] and d["SliceTiming"][0] == out["SliceTiming"][0]
     )
