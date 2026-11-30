@@ -20,13 +20,47 @@
 #
 #     https://www.nipreps.org/community/licensing/
 #
-"""Pytest configuration file."""
+"""Utility that skips `baseline` tests when the `MRIQC_FLYTE_BASELINE` environment
+variable is not defined, and skips `binaries` tests when `N4BiasFieldCorrection`
+is not on the `PATH`."""
+
+import os
 
 import flyte
 import pytest
-
 
 @pytest.fixture(scope="session", autouse=True)
 def flyte_init():
     """Initialise Flyte once, as creating a ``File`` outside a task needs it."""
     flyte.init()
+
+
+def pytest_configure(config):
+    config.addinivalue_line(
+        "markers",
+        "baseline: needs the nipype baseline outputs (set MRIQC_FLYTE_BASELINE)",
+    )
+    config.addinivalue_line(
+        "markers",
+        "binaries: needs ANTs, AFNI and SynthStrip on the PATH (run in the dev container)",
+    )
+
+
+def pytest_collection_modifyitems(items):
+    """Skips all tests with markers baseline or binaries if conditions are not met"""
+    from shutil import which
+
+    baseline = os.getenv("MRIQC_FLYTE_BASELINE") is not None
+    binaries = which("N4BiasFieldCorrection") is not None
+
+    # Reference: https://medium.com/@vlasjes/pytest-conditional-testing-using-custom-parameter-5a86f67d12d4
+    if not baseline:
+        skip_baseline = pytest.mark.skip("MRIQC_FLYTE_BASELINE flag not set")
+        for item in items:
+            if "baseline" in item.keywords:
+                item.add_marker(skip_baseline)
+    if not binaries:
+        skip_binaries = pytest.mark.skip(reason="N4BiasFieldCorrection not found in $PATH")
+        for item in items:
+            if "binaries" in item.keywords:
+                item.add_marker(skip_binaries)
