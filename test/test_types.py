@@ -65,10 +65,8 @@ def test_round_trip(anat):
     assert out.modality == anat.modality
 
     # dict content
-    assert tuple(out.metadata.keys()) == tuple(anat.metadata.keys())
-    assert tuple(out.metadata.values()) == tuple(anat.metadata.values())
-    assert tuple(out.entities.keys()) == tuple(anat.entities.keys())
-    assert tuple(out.entities.values()) == tuple(anat.entities.values())
+    assert out.metadata == anat.metadata
+    assert out.entities == anat.entities
 
 
 def test_frozen(anat):
