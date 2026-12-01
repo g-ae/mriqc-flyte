@@ -75,3 +75,10 @@ def test_localize(tmp_path):
 def test_upload_none():
     out = asyncio.run(upload(None))
     assert out is None
+
+
+def test_upload_file(tmp_path):
+    (tmp_path / "a.nii.gz").write_bytes(b"a")
+    out = asyncio.run(upload(tmp_path / "a.nii.gz"))
+
+    assert out.path == str(tmp_path / "a.nii.gz")
