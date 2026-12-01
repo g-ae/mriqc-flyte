@@ -21,3 +21,71 @@
 #     https://www.nipreps.org/community/licensing/
 #
 """AnatSettings (replaces reads of mriqc.config)"""
+
+import random
+from dataclasses import dataclass
+
+
+def _draw_seeds(master: int) -> tuple[int, int]:
+    """The ANTs and NumPy seeds, drawn as ``mriqc.config.seeds.init()`` draws them."""
+    rng = random.Random(master)
+    ants_seed = rng.randint(1, 65536)
+    numpy_seed = rng.randint(1, 65536)
+
+    return ants_seed, numpy_seed
+
+
+# kw_only: the required field can sit among the others, and every call names its fields
+@dataclass(frozen=True, kw_only=True)
+class AnatSettings:
+    """The MRIQC options the sMRI tasks need, so they don't read ``mriqc.config``."""
+
+    template_id: str = "MNI152NLin2009cAsym"
+    """Replaces ``config.workflow.template_id``."""
+    omp_nthreads: int = 1
+    """Replaces ``config.nipype.omp_nthreads```."""
+    ants_float: bool = False
+    """Replaces ``config.execution.ants_float```."""
+    debug: bool = False
+    """Replaces ``config.execution.debug```."""
+    synthstrip_model: str
+    """Replaces ``config.environment.synthstrip_path``."""
+    dsname: str = "<unset>"
+    """Replaces ``config.execution.dsname``."""
+    random_seed: int | None = None
+    """Replaces ``config.seeds.master``."""
+
+    @property
+    def ants_seed(self) -> int | None:
+        """The ANTs seed, drawn from ``random_seed`` as MRIQC does; ``None`` without it."""
+        if self.random_seed is None:
+            return None
+
+        return _draw_seeds(self.random_seed)[0]
+
+    @property
+    def numpy_seed(self) -> int | None:
+        """Numpy seed, drawn from ``random_seed`` as MRIQC does; ``None`` without it."""
+        if self.random_seed is None:
+            return None
+
+        return _draw_seeds(self.random_seed)[1]
+
+    @classmethod
+    def from_mriqc_config(cls) -> "AnatSettings":
+        """Make an ``AnatSettings`` with the values in ``mriqc.config``."""
+        # Here, not at the top: importing it takes a second and loads nipype
+        from mriqc import config
+
+        # Trap: without FreeSurfer this is None, and str(None) is "None"
+        if config.environment.synthstrip_path is None:
+            raise RuntimeError("MRIQC found no SynthStrip model")
+        return cls(
+            template_id=config.workflow.template_id,
+            omp_nthreads=config.nipype.omp_nthreads,
+            ants_float=config.execution.ants_float,
+            debug=config.execution.debug,
+            synthstrip_model=str(config.environment.synthstrip_path),
+            dsname=config.execution.dsname,
+            random_seed=config.seeds.master,
+        )
