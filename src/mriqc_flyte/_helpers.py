@@ -21,3 +21,40 @@
 #     https://www.nipreps.org/community/licensing/
 #
 """Helpers shared by all tasks: run a nipype interface, download inputs, upload outputs."""
+
+import os
+import tempfile
+from pathlib import Path
+
+from nipype.interfaces.base.traits_extension import isdefined
+
+
+def run_interface(interface, cwd, **inputs) -> dict:
+    """Run a nipype interface in the folder ``cwd`` and return its defined outputs.
+
+    Only pass defined values to the interface. ``None`` values are ignored.
+    """
+
+    for name, value in inputs.items():
+        if value is not None:
+            setattr(interface.inputs, name, value)
+
+    result = interface.run(cwd=str(cwd))
+
+    outputs = {}
+    for name, value in result.outputs.get().items():
+        if isdefined(value):
+            outputs[name] = value
+
+    return outputs
+
+
+def new_workdir(parent: str | Path, name: str) -> str:
+    """Create a new, empty folder ``<name>-<random>`` in ``parent`` and return its path.
+
+    From ``tempfile.mkdtemp``:
+        "Caller is responsible for deleting the directory when done with it."
+    so the folder is never deleted.
+    """
+    os.makedirs(parent, exist_ok=True)
+    return tempfile.mkdtemp(prefix=f"{name}-", dir=parent)
