@@ -23,14 +23,19 @@
 """Tests for types defined in `src/mriqc_flyte/models.py`"""
 
 import dataclasses
+import json
+import os
+from pathlib import Path
 
 import flyte
 import pytest
 from flyte.io import File
 
-from mriqc_flyte.models import AnatInput
+from mriqc_flyte.models import AnatInput, anat_input_from_path
 
 env = flyte.TaskEnvironment(name="test-types")
+
+RELPATH = "sub-50137/anat/sub-50137_T1w.nii.gz"
 
 
 @env.task
@@ -72,3 +77,18 @@ def test_round_trip(anat):
 def test_frozen(anat):
     with pytest.raises(dataclasses.FrozenInstanceError):
         anat.modality = "test"
+
+
+@pytest.mark.baseline
+def test_anat_input_matches_mriqc():
+    baseline = Path(os.environ["MRIQC_FLYTE_BASELINE"])
+    anat = anat_input_from_path(baseline / "bids", RELPATH)
+    sidecar = baseline / "run-1/out/sub-50137/anat/sub-50137_T1w.json"
+    bids_meta = json.loads(sidecar.read_text())["bids_meta"]
+    print(bids_meta)  # pytest -s shows it
+    merged = (
+        anat.metadata
+        | anat.entities
+        | {"dataset": bids_meta["dataset"], "modality": anat.modality}
+    )
+    assert merged == bids_meta

@@ -22,9 +22,14 @@
 #
 """AnatInput and the result dataclasses passed between tasks"""
 
+import os
 import typing
 from dataclasses import dataclass
+from pathlib import Path
 
+import nibabel as nb
+import nibabel.filebasedimages
+from bids import BIDSLayout
 from flyte.io import File
 
 
@@ -46,3 +51,40 @@ class AnatInput:
     """The MRI scan's metadata (including BIDS and other metadata)."""
     entities: dict[str, typing.Any]
     """The BIDS entities parsed from the file name (subject, session, run, etc.)."""
+
+
+def anat_input_from_path(
+    bids_root: str | Path, relpath: str, layout: BIDSLayout | None = None
+) -> AnatInput:
+    """Build an ``AnatInput`` for the file ``relpath`` of the BIDS dataset at ``bids_root``."""
+    path = str(Path(bids_root) / relpath)
+    if layout is None:
+        layout = BIDSLayout(bids_root)
+    # A plain dict
+    metadata = layout.get_metadata(path)
+    entities = layout.parse_file_entities(path)
+
+    # The same as MRIQC (mriqc/utils/misc.py, _file_meta_and_size)
+    size = os.path.getsize(path) / (1024**3)
+    metadata["FileSize"] = size
+    metadata["FileSizeUnits"] = "GB"
+    # nb.load(path).shape has a 4th axis for a series
+    try:
+        nii = nb.load(path)
+        nifti_len = nii.shape[3]
+    except nb.filebasedimages.ImageFileError:
+        nifti_len = None
+    except IndexError:  # shape has only 3 elements
+        nifti_len = 1 if nii.dataobj.ndim == 3 else -1
+    metadata["NumberOfVolumes"] = nifti_len
+
+    print("metadata", metadata)
+    print("entities", entities)
+
+    return AnatInput(
+        in_file=File.from_local_sync(path),
+        bids_relpath=relpath,
+        modality=entities["suffix"],
+        metadata=metadata,
+        entities=entities,
+    )
