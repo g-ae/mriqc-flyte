@@ -22,10 +22,12 @@
 #
 """Helpers shared by all tasks: run a nipype interface, download inputs, upload outputs."""
 
+import asyncio
 import os
 import tempfile
 from pathlib import Path
 
+from flyte.io import File
 from nipype.interfaces.base.traits_extension import isdefined
 
 
@@ -58,3 +60,53 @@ def new_workdir(parent: str | Path, name: str) -> str:
     """
     os.makedirs(parent, exist_ok=True)
     return tempfile.mkdtemp(prefix=f"{name}-", dir=parent)
+
+
+async def localize(*files: File | list[File] | None) -> list[str | list[str] | None]:
+    """Download the given files and return their local paths, one entry per argument.
+
+    ```python
+    def do(file: File) -> File:
+        local_path = localize(file)
+        ... # function
+        return upload(new_data)
+    ```
+    """
+
+    async def one(f):
+        if f is None:
+            return None
+        if isinstance(f, list):
+            return list(await asyncio.gather(*(one(x) for x in f)))
+
+        return await f.download()
+
+    return list(await asyncio.gather(*(one(f) for f in files)))
+
+
+async def upload(path: str | Path | None) -> File | None:
+    """Turn a local path into a ``File`` that a task can return. ``None`` stays ``None``.
+
+    ```python
+    def do(file: File) -> File:
+        local_path = localize(file)
+        ... # function
+        return upload(new_data)
+    ```"""
+    if path is None:
+        return None
+
+    return await File.from_local(path)
+
+
+async def upload_list(paths: list[str | Path]) -> list[File]:
+    """Upload several local paths at the same time, in the same order.
+
+    ```python
+    def do(file: File) -> File:
+        local_path = localize(file)
+        ... # function
+        return upload_list([data1_path, data2_path])
+    ```
+    """
+    return list(await asyncio.gather(*(upload(f) for f in paths)))

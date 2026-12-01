@@ -22,14 +22,16 @@
 #
 """Tests for the helper functions."""
 
+import asyncio
 from os import listdir
 from pathlib import Path
 
 import numpy as np
+from flyte.io import File
 from niworkflows.interfaces.nibabel import ApplyMask
 from utils import save
 
-from mriqc_flyte._helpers import new_workdir, run_interface
+from mriqc_flyte._helpers import localize, new_workdir, run_interface, upload
 
 
 def test_run_interface(tmp_path):
@@ -59,3 +61,17 @@ def test_new_workdir(tmp_path):
         and fname.startswith("step-")
         and sname.startswith("step-")
     )
+
+
+def test_localize(tmp_path):
+    (tmp_path / "a.nii.gz").write_bytes(b"a")
+    a = File.from_local_sync(str(tmp_path / "a.nii.gz"))
+    path, nothing, paths = asyncio.run(localize(a, None, [a, a]))
+    assert path == str(tmp_path / "a.nii.gz")
+    assert nothing is None
+    assert tuple(paths) == (a.path, a.path)
+
+
+def test_upload_none():
+    out = asyncio.run(upload(None))
+    assert out is None
