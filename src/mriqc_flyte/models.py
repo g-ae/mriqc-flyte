@@ -21,3 +21,28 @@
 #     https://www.nipreps.org/community/licensing/
 #
 """AnatInput and the result dataclasses passed between tasks"""
+
+import typing
+from dataclasses import dataclass
+
+from flyte.io import File
+
+
+@dataclass(frozen=True)
+class AnatInput:
+    """One anatomical scan: its file, where it is in the BIDS dataset, and its BIDS details.
+
+    Tasks can't change this metadata because it is frozen. Dicts inside the dataclass itself can be
+    changed! (`metadata` and `entities`)
+    """
+
+    in_file: File
+    """The image"""
+    bids_relpath: str
+    """Relative path of BIDS data"""
+    modality: str
+    """T1w, T2w"""
+    metadata: dict[str, typing.Any]
+    """BIDS metadata"""
+    entities: dict[str, typing.Any]
+    """Dataset details"""
