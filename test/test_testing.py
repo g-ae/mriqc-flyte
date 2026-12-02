@@ -29,14 +29,9 @@ from pathlib import Path
 import nibabel as nb
 import numpy as np
 import pytest
+from utils import save
 
-from mriqc_flyte.testing import assert_images_close
-
-
-def save(path, data, affine=None):
-    """Write ``data`` as a NIfTI image at ``path``, and return the path as a string."""
-    nb.Nifti1Image(data, np.eye(4) if affine is None else affine).to_filename(path)
-    return str(path)
+from mriqc_flyte.testing import assert_images_close, dice
 
 
 @pytest.fixture
@@ -88,3 +83,62 @@ def test_one_changed_voxel(tmp_path):
     b = save(tmp_path / "b.nii.gz", data)
     with pytest.raises(AssertionError):
         assert_images_close(a, b, rtol=1e-6, atol=0)
+
+
+# dice tests
+def test_dice_half(tmp_path):
+    mask_a = np.zeros((4, 4, 4), dtype="uint8")
+    mask_a[:2] = 1  # 32 voxels
+    mask_b = np.zeros((4, 4, 4), dtype="uint8")
+    mask_b[1:3] = 1  # 32 voxels, 16 of them in mask_a
+
+    # 16 only a
+    # 16 a + b
+    # 16 only b
+
+    assert dice(save(tmp_path / "a.nii.gz", mask_a), save(tmp_path / "b.nii.gz", mask_b)) == 0.5
+
+
+def test_dice_multilabel(tmp_path):
+    mask_a = np.zeros((4, 4, 4), dtype="uint8")
+    mask_b = np.zeros((4, 4, 4), dtype="uint8")
+
+    # a, 0-1 : 1, 32 voxels
+    # b, 0   : 1, 16 voxels
+    # 16 overlap -> dice = 32 / (32 + 16) = 2/3
+    mask_a[:2] = 1
+    mask_b[0] = 1
+
+    # a, 2  : 2, 16 voxels
+    # b, 3  : 2, 16 voxels
+    # no overlap -> dice = 0 / 32 = 0
+    mask_a[2] = 2
+    mask_b[3] = 2
+
+    # totals: 1: 48, 2: 32
+    # weights: 1: (1/48²), 2: (1/32²), total ≃ 0,001411
+    # weighted avg:
+    # (2/3 * (1/48²) + 0 * (1/32²)) / 0.001411 ≃ 0.205
+
+    assert (
+        round(
+            dice(
+                save(tmp_path / "multi_a.nii.gz", mask_a),
+                save(tmp_path / "multi_b.nii.gz", mask_b),
+            ),
+            3,
+        )
+        == 0.205
+    )
+
+
+def test_dice_novalues(tmp_path):
+    mask = np.zeros((0,), dtype="uint8")
+    file = save(tmp_path / "empty.nii.gz", mask)
+    assert dice(file, file) == 1.0
+
+
+def test_dice_novalues_specifiedlabel(tmp_path):
+    mask = np.zeros((0,), dtype="uint8")
+    file = save(tmp_path / "empty.nii.gz", mask)
+    assert dice(file, file, 2) == 1.0

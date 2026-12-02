@@ -106,3 +106,58 @@ def assert_images_close(a, b, rtol: float, atol: float) -> None:
     np.testing.assert_allclose(
         img_a.get_fdata(), img_b.get_fdata(), rtol, atol, err_msg="different data"
     )
+
+
+def _dice_single(a, b) -> float:
+    """Internal function for dice computing.
+
+    Expects `a` and `b` to be numpy masks in 1's and 0's."""
+    denominator = np.count_nonzero(a != 0) + np.count_nonzero(b != 0)
+
+    if denominator == 0:
+        # no data, equal dices
+        return 1.0
+
+    return 2 * np.count_nonzero(np.logical_and(a, b)) / denominator
+
+
+def dice(a, b, label: int | None = None) -> float:
+    """Return the Dice coefficient of two masks, from 0 (disjoint) to 1 (identical).
+    A label set as `None` will do multi-label Dice coefficient:
+        The Dice's values are calculated based on the volume of the label:
+        Weight for label with volume of 20 : **1/20²**
+        This penalizes low Dices much more than high ones.
+
+    If `a` and `b` are empty, Dice coefficient is 1 because they are equal.
+
+    A mask voxel is a representation of what the voxel in the image represents.
+    Atropos gives us labels for the mask, 1 for CSF, 2 and 3 for gray and white matter respectively
+    """
+    data_a = np.asanyarray(_load(a).dataobj)
+    data_b = np.asanyarray(_load(b).dataobj)
+
+    if label is None:
+        full_data = [*data_a.flatten(), *data_b.flatten()]
+        present_labels = set(full_data)
+        dices = []
+        weights = []
+
+        for current_label in present_labels:
+            if current_label != 0:
+                data_a_mask = data_a == current_label
+                data_b_mask = data_b == current_label
+
+                dices.append(_dice_single(data_a_mask, data_b_mask))
+                weights.append(
+                    1 / ((np.count_nonzero(data_a_mask) + np.count_nonzero(data_b_mask)) ** 2)
+                )
+
+        if not dices:
+            # if no data is given
+            return 1.0
+
+        # apply weights
+        return np.average(dices, weights=weights)
+
+    else:
+        return _dice_single(data_a == label, data_b == label)
