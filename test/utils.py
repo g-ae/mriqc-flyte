@@ -23,6 +23,7 @@
 """Utils for the test files"""
 
 import json
+from pathlib import Path
 
 import nibabel as nb
 import numpy as np
@@ -38,3 +39,8 @@ def save_json(path, data) -> str:
     with open(path, "w") as f:
         json.dump(data, f, ensure_ascii=False)
     return str(path)
+
+
+def find_file(path: str | Path, name: str) -> str:
+    """Searches for file name in path and returns first one it finds."""
+    return str(list(Path(path).glob(f"**/{name}*"))[0])
