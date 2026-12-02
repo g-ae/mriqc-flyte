@@ -26,10 +26,11 @@ from os import listdir
 from pathlib import Path
 
 import numpy as np
+from mriqc import config
 from niworkflows.interfaces.nibabel import ApplyMask
 from utils import save
 
-from mriqc_flyte._helpers import new_workdir, run_interface
+from mriqc_flyte._helpers import mriqc_loggers, new_workdir, run_interface
 
 
 def test_run_interface(tmp_path):
@@ -59,3 +60,19 @@ def test_new_workdir(tmp_path):
         and fname.startswith("step-")
         and sname.startswith("step-")
     )
+
+
+def test_mriqc_loggers(monkeypatch):
+    monkeypatch.setattr(config.loggers, "interface", None)
+    mriqc_loggers()
+    assert config.loggers.interface is not None
+
+
+def test_conform_image_gets_the_loggers(tmp_path, monkeypatch):
+    from mriqc.interfaces import ConformImage
+
+    monkeypatch.setattr(config.loggers, "interface", None)
+
+    t1w = save(tmp_path / "t1w.nii.gz", np.ones((4, 4, 4), dtype="float32"))
+    run_interface(ConformImage(), cwd=tmp_path, in_file=t1w)
+    assert config.loggers.interface is not None

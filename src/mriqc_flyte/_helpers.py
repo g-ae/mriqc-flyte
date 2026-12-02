@@ -29,15 +29,37 @@ from pathlib import Path
 from nipype.interfaces.base.traits_extension import isdefined
 
 
+def mriqc_loggers() -> None:
+    """Give MRIQC's ``config.loggers`` the nipype loggers that its interfaces log through.
+
+    These loggers are set by `mriqc.config.logging.init()`, which is never called in this port,
+    so a warning fails with `AttributeError: 'NoneType' object has no attribute 'warning'`
+    """
+    from mriqc import config
+    from nipype import logging as nipype_logging
+
+    for name in ("workflow", "interface", "utils"):
+        if getattr(config.loggers, name) is None:
+            setattr(config.loggers, name, nipype_logging.getLogger(f"nipype.{name}"))
+
+
 def run_interface(interface, cwd, **inputs) -> dict:
     """Run a nipype interface in the folder ``cwd`` and return its defined outputs.
 
     Only pass defined values to the interface. ``None`` values are ignored.
+
+    Sets `interface.resource_monitor` to False, else nipype starts a thread
+    that polls the process -> not needed.
     """
 
     for name, value in inputs.items():
         if value is not None:
             setattr(interface.inputs, name, value)
+
+    if type(interface).__module__.startswith("mriqc"):
+        mriqc_loggers()
+
+    interface.resource_monitor = False
 
     result = interface.run(cwd=str(cwd))
 
