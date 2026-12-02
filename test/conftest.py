@@ -52,16 +52,17 @@ def pytest_collection_modifyitems(items):
     from shutil import which
 
     baseline = os.getenv("MRIQC_FLYTE_BASELINE") is not None
-    binaries = which("N4BiasFieldCorrection") is not None
 
     # Reference: https://medium.com/@vlasjes/pytest-conditional-testing-using-custom-parameter-5a86f67d12d4
     if not baseline:
         skip_baseline = pytest.mark.skip("MRIQC_FLYTE_BASELINE flag not set")
         for item in items:
-            if "baseline" in item.keywords:
+            if item.get_closest_marker("baseline"):
                 item.add_marker(skip_baseline)
+
+    binaries = which("N4BiasFieldCorrection") is not None
     if not binaries:
         skip_binaries = pytest.mark.skip(reason="N4BiasFieldCorrection not found in $PATH")
         for item in items:
-            if "binaries" in item.keywords:
+            if item.get_closest_marker("binaries"):
                 item.add_marker(skip_binaries)
