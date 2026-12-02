@@ -22,6 +22,8 @@
 #
 """Utils for the test files"""
 
+import json
+
 import nibabel as nb
 import numpy as np
 
@@ -29,4 +31,10 @@ import numpy as np
 def save(path, data, affine=None):
     """Write ``data`` as a NIfTI image at ``path``, and return the path as a string."""
     nb.Nifti1Image(data, np.eye(4) if affine is None else affine).to_filename(path)
+    return str(path)
+
+
+def save_json(path, data) -> str:
+    with open(path, "w") as f:
+        json.dump(data, f, ensure_ascii=False)
     return str(path)
