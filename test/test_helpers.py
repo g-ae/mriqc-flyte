@@ -1,0 +1,61 @@
+# emacs: -*- mode: python; py-indent-offset: 4; indent-tabs-mode: nil -*-
+# vi: set ft=python sts=4 ts=4 sw=4 et:
+#
+# Copyright The NiPreps Developers <nipreps@gmail.com>
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+#
+# We support and encourage derived works from this project, please read
+# about our expectations at
+#
+#     https://www.nipreps.org/community/licensing/
+#
+"""Tests for the helper functions."""
+
+from os import listdir
+from pathlib import Path
+
+import numpy as np
+from niworkflows.interfaces.nibabel import ApplyMask
+from utils import save
+
+from mriqc_flyte._helpers import new_workdir, run_interface
+
+
+def test_run_interface(tmp_path):
+    t1w = save(tmp_path / "t1w.nii.gz", np.ones((4, 4, 4), dtype="float32"))
+    mask = save(tmp_path / "mask.nii.gz", np.ones((4, 4, 4), dtype="uint8"))
+    cwd = new_workdir(tmp_path, "applymask")
+    outputs = run_interface(ApplyMask(), cwd, in_file=t1w, in_mask=mask, threshold=None)
+    print(outputs)  # pytest -s shows it
+    assert (
+        len(outputs) == 1
+        and isinstance(outputs["out_file"], str)
+        and outputs["out_file"].startswith(cwd)
+    )
+
+
+def test_new_workdir(tmp_path):
+    first = new_workdir(tmp_path, "step")
+    second = new_workdir(tmp_path, "step")
+    fpath = Path(first)
+    spath = Path(second)
+    fname = fpath.parent.name if not fpath.is_dir() else fpath.name
+    sname = spath.parent.name if not spath.is_dir() else spath.name
+    assert (
+        first != second
+        and len(listdir(first)) == 0
+        and len(listdir(second)) == 0
+        and fname.startswith("step-")
+        and sname.startswith("step-")
+    )
