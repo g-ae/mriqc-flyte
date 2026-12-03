@@ -116,7 +116,7 @@ def n4_pre_impl(in_file: str, nthreads: int, cwd: str | Path) -> str:
 async def n4_pre(in_file: File, nthreads: int) -> File:
     """Correct the bias field of the clipped image, before SynthStrip."""
     (in_path,) = await localize(in_file)
-    cwd = new_workdir(tempfile.gettempdir(), "pre_n4")
+    cwd = new_workdir(tempfile.gettempdir(), "n4_pre")
     out_path = n4_pre_impl(in_path, nthreads, cwd)
     return await upload(out_path)
 
@@ -143,3 +143,17 @@ async def synthstrip(in_file: File, model: str, nthreads: int) -> File:
     cwd = new_workdir(tempfile.gettempdir(), "synthstrip")
     out_path = synthstrip_impl(in_path, model=model, nthreads=nthreads, cwd=cwd)
     return await upload(out_path)
+
+
+@anat_env.task
+async def skullstrip(in_file: File, model: str, nthreads: int) -> SkullStrip:
+    """Chain the skull-stripping steps (MRIQC's ``synthstrip_wf``).
+
+    `clip_intesity` > `n4_pre` > `synthstrip`,
+
+    `n4_pre` + `synthstrip` > `n4_post`
+    """
+    clipped = await clip_intensity(in_file=in_file)
+    pre = await n4_pre(in_file=clipped, nthreads=nthreads)
+    mask = await synthstrip(in_file=pre, model=model, nthreads=nthreads)
+    return await n4_post(in_file=clipped, mask=mask, nthreads=nthreads)
