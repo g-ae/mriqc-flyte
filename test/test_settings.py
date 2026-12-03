@@ -24,9 +24,13 @@
 
 from pathlib import Path
 
+import flyte
+import pytest
 from mriqc import config
 
 from mriqc_flyte.settings import AnatSettings
+
+env = flyte.TaskEnvironment("test_env")
 
 
 def test_seeds_42():
@@ -54,3 +58,49 @@ def test_from_mriqc_config(monkeypatch):
     assert settings.synthstrip_model == str(model)
     assert settings.dsname == "nametest"
     assert settings.random_seed == 42
+
+
+def test_default_settings():
+    """Test if default values are correct"""
+    settings = AnatSettings(synthstrip_model="x")
+
+    assert settings.template_id == "MNI152NLin2009cAsym"
+    assert settings.omp_nthreads == 1
+    assert not settings.ants_float
+    assert not settings.debug
+    assert settings.dsname == "<unset>"
+
+    assert settings.ants_seed is None
+    assert settings.numpy_seed is None
+
+
+def test_flavor():
+    """Test if ``registration_flavor`` gives correct value from ``debug`` property"""
+    settings_debug = AnatSettings(synthstrip_model="x", debug=True)
+    assert settings_debug.registration_flavor == "fast"
+
+    settings_nodebug = AnatSettings(synthstrip_model="x", debug=False)
+    assert settings_nodebug.registration_flavor == "testing"
+
+
+def test_missing_model(monkeypatch):
+    monkeypatch.setattr(config.environment, "synthstrip_path", None)
+
+    with pytest.raises(RuntimeError):
+        AnatSettings.from_mriqc_config()
+
+
+@env.task
+def pass_anatsettings(settings: AnatSettings) -> AnatSettings:
+    return settings
+
+
+def test_flyte_carries_anatsettings():
+    settings = AnatSettings(synthstrip_model="model.pt", debug=True)
+
+    out = flyte.run(pass_anatsettings, settings=settings).outputs()[0]
+
+    assert out == settings
+    assert out.synthstrip_model == settings.synthstrip_model
+    assert out.debug == settings.debug
+    assert out.template_id == settings.template_id

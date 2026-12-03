@@ -75,7 +75,7 @@ class AnatSettings:
     def registration_flavor(self) -> str:
         """``"fast"`` in debug mode, ``"testing"`` otherwise, as MRIQC chooses."""
         return "fast" if self.debug else "testing"
-        
+
     @classmethod
     def from_mriqc_config(cls) -> "AnatSettings":
         """Make an ``AnatSettings`` with the values in ``mriqc.config``."""
