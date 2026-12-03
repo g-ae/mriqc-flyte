@@ -50,6 +50,9 @@ TOLERANCES = {
     "numpy": {"rtol": 1e-6},
     # N4 is an iterative fit: its last digits change with the ANTs build
     "n4": {"rtol": 1e-4},
+    # Dice similarity score threshold: different CPU's may flip a few voxels
+    # at the edges, so a small tolerance helps.
+    "synthstrip": 0.999,
 }
 
 
