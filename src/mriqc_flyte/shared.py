@@ -21,3 +21,39 @@
 #     https://www.nipreps.org/community/licensing/
 #
 """Tasks used by several workflows (skull-stripping)"""
+
+import tempfile
+
+from flyte.io import File
+from nipype.interfaces.ants import N4BiasFieldCorrection
+
+from mriqc_flyte._helpers import localize, new_workdir, run_interface, upload
+from mriqc_flyte.env import anat_env
+from mriqc_flyte.models import SkullStrip
+
+
+def n4_post_impl(in_file, mask, nthreads, cwd) -> dict:
+    """Run the second N4 bias-field correction (MRIQC's ``post_n4`` node)"""
+    out = run_interface(
+        N4BiasFieldCorrection(),
+        cwd=cwd,
+        dimension=3,
+        input_image=in_file,
+        weight_image=mask,
+        num_threads=nthreads,
+        save_bias=True,
+    )
+    return {"corrected": out["output_image"], "bias": out["bias_image"]}
+
+
+@anat_env.task
+async def n4_post(in_file: File, mask: File, nthreads: int) -> SkullStrip:
+    """Correct the clipped image again, weighted by the brain mask from SynthStrip."""
+    in_path, mask_path = await localize(in_file, mask)
+    cwd = new_workdir(tempfile.gettempdir(), "n4_post")
+    out = n4_post_impl(in_path, mask_path, nthreads, cwd)
+    return SkullStrip(
+        corrected=await upload(out["corrected"]),
+        mask=mask,
+        bias=await upload(out["bias"]),
+    )
