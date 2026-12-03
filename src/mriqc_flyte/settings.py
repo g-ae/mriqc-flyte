@@ -43,11 +43,11 @@ class AnatSettings:
     template_id: str = "MNI152NLin2009cAsym"
     """Replaces ``config.workflow.template_id``."""
     omp_nthreads: int = 1
-    """Replaces ``config.nipype.omp_nthreads```."""
+    """Replaces ``config.nipype.omp_nthreads``."""
     ants_float: bool = False
-    """Replaces ``config.execution.ants_float```."""
+    """Replaces ``config.execution.ants_float``."""
     debug: bool = False
-    """Replaces ``config.execution.debug```."""
+    """Replaces ``config.execution.debug``."""
     synthstrip_model: str
     """Replaces ``config.environment.synthstrip_path``."""
     dsname: str = "<unset>"
