@@ -23,10 +23,38 @@
 """Test for full SkullStrip worklfow (synthstrip_wf)."""
 
 import flyte
+import pytest
 from flyte.io import File
 
 from mriqc_flyte import shared
 from mriqc_flyte.models import SkullStrip
+from mriqc_flyte.shared import skullstrip
+from mriqc_flyte.testing import TOLERANCES, assert_images_close, baseline_node, dice
+
+
+@pytest.mark.baseline
+@pytest.mark.binaries
+def test_skullstrip_wf():
+    pre_clip_data = baseline_node("run-1", "synthstrip_wf", "pre_clip")
+
+    in_file = File.from_local_sync(pre_clip_data["inputs"]["in_file"])
+
+    baseline_synthstrip = baseline_node("run-1", "synthstrip_wf", "synthstrip")
+    print(baseline_synthstrip)
+
+    model = baseline_synthstrip["inputs"]["model"]
+
+    out: SkullStrip = flyte.run(skullstrip, in_file=in_file, model=model, nthreads=1).outputs()[0]
+
+    baseline_post_n4 = baseline_node("run-1", "synthstrip_wf", "post_n4")
+
+    baseline_corrected = baseline_post_n4["outputs"]["output_image"]
+    baseline_bias = baseline_post_n4["outputs"]["bias_image"]
+    baseline_mask = baseline_synthstrip["outputs"]["out_mask"]
+
+    assert_images_close(out.corrected.path, baseline_corrected, TOLERANCES["n4"]["rtol"], 1e-2)
+    assert_images_close(out.bias.path, baseline_bias, TOLERANCES["n4"]["rtol"], 1e-2)
+    assert dice(out.mask.path, baseline_mask) > TOLERANCES["synthstrip"]
 
 
 def test_skullstrip_wiring(tmp_path, monkeypatch):
