@@ -37,12 +37,12 @@ class AnatInput:
     """
 
     in_file: File
-    """The image"""
+    """The input anatomical image file."""
     bids_relpath: str
-    """Relative path of BIDS data"""
+    """Relative path to the root of the BIDS dataset."""
     modality: str
-    """T1w, T2w"""
+    """Indicates the type of anatomical MRI (either T1w or T2w)."""
     metadata: dict[str, typing.Any]
-    """BIDS metadata"""
+    """The MRI scan's metadata (including BIDS and other metadata)."""
     entities: dict[str, typing.Any]
-    """Dataset details"""
+    """The BIDS entities parsed from the file name (subject, session, run, etc.)."""
