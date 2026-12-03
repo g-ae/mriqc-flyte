@@ -85,3 +85,10 @@ def anat_input_from_path(
         metadata=metadata,
         entities=entities,
     )
+
+
+@dataclass(frozen=True)
+class SkullStrip:
+    corrected: File
+    mask: File
+    bias: File
