@@ -150,4 +150,4 @@ async def skullstrip(in_file: File, model: str, nthreads: int) -> SkullStrip:
     clipped = await clip_intensity(in_file=in_file)
     pre = await n4_pre(in_file=clipped, nthreads=nthreads)
     mask = await synthstrip(in_file=pre, model=model, nthreads=nthreads)
-    return await n4_post(in_file=pre, mask=mask, nthreads=nthreads)
+    return await n4_post(in_file=clipped, mask=mask, nthreads=nthreads)
