@@ -26,7 +26,7 @@ import numpy as np
 import pytest
 from utils import save
 
-from mriqc_flyte.testing import assert_images_close, dice
+from mriqc_flyte.testing import assert_images_close, dice, mean_dice
 
 
 def test_identical_images(tmp_path):
