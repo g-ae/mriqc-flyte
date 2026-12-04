@@ -66,10 +66,10 @@ async def localize(*files: File | list[File] | None) -> list[str | list[str] | N
     """Download the given files and return their local paths, one entry per argument.
 
     ```python
-    def do(file: File) -> File:
-        local_path = localize(file)
+    async def do(file: File) -> File:
+        (local_path,) = await localize(file)
         ... # function
-        return upload(new_data)
+        return await upload(new_data)
     ```
     """
 
