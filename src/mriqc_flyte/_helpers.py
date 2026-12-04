@@ -48,8 +48,13 @@ def run_interface(interface, cwd, **inputs) -> dict:
 
     Only pass defined values to the interface. ``None`` values are ignored.
 
-    Sets `interface.resource_monitor` to False, else nipype starts a thread
-    that polls the process -> not needed.
+    The resource monitor is off for every run: if nipype's config turns it on, each run
+    starts a thread that polls the process. Observability in Flyte is implemented differently
+    and nipype's "artisanal" monitor will just consume resources for nothing.
+
+    nipype changes the current directory of the whole process while the interface runs.
+    In local mode, all tasks share that process, so never call this from two threads at
+    once (for example through ``asyncio.to_thread``): see the primer, section 6.
     """
 
     for name, value in inputs.items():
