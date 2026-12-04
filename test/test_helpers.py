@@ -76,3 +76,12 @@ def test_conform_image_gets_the_loggers(tmp_path, monkeypatch):
     t1w = save(tmp_path / "t1w.nii.gz", np.ones((4, 4, 4), dtype="float32"))
     run_interface(ConformImage(), cwd=tmp_path, in_file=t1w)
     assert config.loggers.interface is not None
+
+
+def test_resource_monitor_off(tmp_path):
+    t1w = save(tmp_path / "t1w.nii.gz", np.ones((4, 4, 4), dtype="float32"))
+    mask = save(tmp_path / "mask.nii.gz", np.ones((4, 4, 4), dtype="uint8"))
+    interface = ApplyMask()
+    assert interface.resource_monitor  # nipype's default
+    run_interface(interface, new_workdir(tmp_path, "applymask"), in_file=t1w, in_mask=mask)
+    assert interface.resource_monitor is False
