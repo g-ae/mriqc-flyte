@@ -27,18 +27,18 @@ from os import listdir
 from pathlib import Path
 
 import numpy as np
-from mriqc import config
 from flyte.io import File
+from mriqc import config
 from niworkflows.interfaces.nibabel import ApplyMask
 from utils import save
 
 from mriqc_flyte._helpers import (
     localize,
+    mriqc_loggers,
     new_workdir,
     run_interface,
     upload,
     upload_list,
-    mriqc_loggers,
 )
 
 
