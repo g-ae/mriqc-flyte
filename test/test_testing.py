@@ -23,10 +23,17 @@
 """Tests for the functions in src/mriqc_flyte/testing.py"""
 
 import numpy as np
+import pandas as pd
 import pytest
-from utils import save
+from utils import save, save_json
 
-from mriqc_flyte.testing import assert_images_close, dice, mean_dice
+from mriqc_flyte.testing import (
+    assert_images_close,
+    assert_iqm_files_equal,
+    compare_iqms,
+    dice,
+    mean_dice,
+)
 
 
 def test_identical_images(tmp_path):
@@ -97,3 +104,64 @@ def test_dice_empty(tmp_path):
     file = save(tmp_path / "empty.nii.gz", np.zeros((4, 4, 4), dtype="uint8"))
     assert dice(file, file) == 1.0
     assert dice(file, file, label=2) == 1.0
+
+
+# iqms
+def test_compare_iqms(tmp_path):
+    expected = tmp_path / "a+iqms.parquet"
+    pd.DataFrame([{"cjv": 0.5, "qi_1": 0.0, "size_x": 256}]).to_parquet(expected)
+    diff = compare_iqms(expected, {"cjv": 0.55, "qi_1": 0.01, "size_x": 256})
+    assert diff["cjv"] == pytest.approx(0.1)
+    assert diff["qi_1"] == pytest.approx(0.01)
+    assert diff["size_x"] == 0
+
+
+def test_assert_iqms_equal(tmp_path):
+    iqms = tmp_path / "a+iqms.parquet"
+    pd.DataFrame([{"cjv": 0.5, "qi_1": 0.0, "size_x": 256}]).to_parquet(iqms)
+
+    sidecar = {"test": "hello"}
+    sidecar_path = save_json(tmp_path / "a+iqms.json", sidecar)
+
+    assert_iqm_files_equal(iqms, sidecar_path, iqms, sidecar_path)
+
+
+def test_assert_iqms_equal_different_iqms(tmp_path):
+    iqms = tmp_path / "a+iqms.parquet"
+    pd.DataFrame([{"cjv": 0.5, "qi_1": 0.0, "size_x": 256}]).to_parquet(iqms)
+
+    iqms2 = tmp_path / "b+iqms.parquet"
+    pd.DataFrame([{"cjv": 0.5, "qi_1": 0.0, "size_x": 999}]).to_parquet(iqms2)
+
+    sidecar = {"test": "hello"}
+    sidecar_path = save_json(tmp_path / "a+iqms.json", sidecar)
+
+    with pytest.raises(AssertionError, match="size_x"):
+        assert_iqm_files_equal(iqms2, sidecar_path, iqms, sidecar_path)
+
+
+def test_assert_iqms_equal_different_sidecar(tmp_path):
+    iqms = tmp_path / "a+iqms.parquet"
+    pd.DataFrame([{"cjv": 0.5, "qi_1": 0.0, "size_x": 256}]).to_parquet(iqms)
+
+    expected_sidecar = {"test": "????"}
+    sidecar = {"test": "hello"}
+
+    with pytest.raises(AssertionError):
+        assert_iqm_files_equal(
+            iqms,
+            save_json(tmp_path / "data+iqms.json", expected_sidecar),
+            iqms,
+            save_json(tmp_path / "data_diff+iqms.json", sidecar),
+        )
+
+
+def test_assert_iqms_equal_int_as_float(tmp_path):
+    expected = tmp_path / "a+iqms.parquet"
+    pd.DataFrame([{"size_x": 256}]).to_parquet(expected)
+    iqms = tmp_path / "b+iqms.parquet"
+    pd.DataFrame([{"size_x": 256.0}]).to_parquet(iqms)
+    sidecar = save_json(tmp_path / "a+iqms.json", {"test": "hello"})
+
+    with pytest.raises(AssertionError, match="dtype"):
+        assert_iqm_files_equal(expected, sidecar, iqms, sidecar)

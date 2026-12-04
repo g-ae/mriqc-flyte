@@ -28,6 +28,7 @@ from typing import Any
 
 import nibabel as nb
 import numpy as np
+import pandas as pd
 from nipype.interfaces.base.support import Bunch
 from nipype.interfaces.base.traits_extension import isdefined
 from nipype.utils.filemanip import loadpkl
@@ -40,6 +41,16 @@ def _load(img):
 
 # Where the baseline was made, so where its result files say their inputs and outputs are
 BASELINE_ROOT = "/baseline"
+
+# How close the port's outputs must be to MRIQC's, per kind of step: one entry each, with
+# its reason. In the pinned image the port gives MRIQC's numbers; the margins are for
+# another build of the image.
+TOLERANCES = {
+    # Steps that only use numpy (clipping, conforming): the same arithmetic, so rounding at most
+    "numpy": {"rtol": 1e-6},
+    # N4 is an iterative fit: its last digits change with the ANTs build
+    "n4": {"rtol": 1e-4},
+}
 
 
 def find_result(work: str | Path, subworkflow: str, node: str) -> Path:
@@ -155,3 +166,59 @@ def mean_dice(a, b, weighted: bool = False) -> float:
         dices.append(_dice_single(in_a, in_b))
         weights.append(1 / (np.count_nonzero(in_a) + np.count_nonzero(in_b)) ** 2)
     return float(np.average(dices, weights=weights if weighted else None))
+
+
+def compare_iqms(
+    iqms_a: str | Path | dict[str, Any], iqms_b: str | Path | dict[str, Any]
+) -> dict[str, float]:
+    """Return the relative difference of each numeric IQM, with ``iqms_a`` the reference.
+
+    The difference is ``|b - a| / |a|``, or ``|b - a|`` when ``a`` is 0. Each argument is
+    the path of a ``+iqms.parquet`` table or a dict of IQMs.
+    """
+
+    # if parameters are parquet paths
+    if isinstance(iqms_a, str | Path):
+        iqms_a = pd.read_parquet(iqms_a).to_dict(orient="records")[0]
+    if isinstance(iqms_b, str | Path):
+        iqms_b = pd.read_parquet(iqms_b).to_dict(orient="records")[0]
+
+    out: dict[str, float] = {}
+
+    # iterate on keys available in both iqms
+    for key in iqms_a.keys() & iqms_b.keys():
+        a, b = iqms_a[key], iqms_b[key]
+
+        if isinstance(a, dict):
+            nested_results = compare_iqms(a, b)
+
+            # add nested_results to current out dict with prefix
+            for key_n in nested_results:
+                out[f"{key}_{key_n}"] = nested_results[key_n]
+        elif isinstance(a, (int, float)) and isinstance(b, (int, float)):
+            # |b - a| / |a|
+            # or |b - a| is a == 0
+            out[key] = abs(b - a) / abs(a) if a != 0 else abs(b - a)
+
+    return out
+
+
+def assert_iqm_files_equal(expected_iqms, expected_sidecar, iqms, sidecar) -> None:
+    """Assert that two IQM outputs (``+iqms.parquet`` and ``+iqms.json``) are the same files.
+
+    This function expects expected_iqms and iqms to be the Parquet paths and
+    sidecar, expected_sidecar to be path to json."""
+    if Path(iqms).read_bytes() != Path(expected_iqms).read_bytes():
+        # Shows the first column that differs; if none does, fail anyway
+        iqms = pd.read_parquet(iqms)
+        expected_iqms = pd.read_parquet(expected_iqms)
+
+        pd.testing.assert_frame_equal(iqms, expected_iqms, check_exact=True)
+
+        raise AssertionError("Parquet files differ, no column found")
+
+    # compare sidecars as text
+    sidecar = Path(sidecar).read_bytes()
+    expected_sidecar = Path(expected_sidecar).read_bytes()
+
+    assert sidecar == expected_sidecar, f"different sidecars:\n{sidecar}\n{expected_sidecar}"
