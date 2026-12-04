@@ -100,7 +100,9 @@ def assert_images_close(a, b, rtol: float, atol: float) -> None:
     assert img_a.shape == img_b.shape, f"different shapes: {img_a.shape} and {img_b.shape}"
 
     # compare affines
-    assert np.allclose(img_a.affine, img_b.affine, rtol, atol), "different affines"
+    assert np.allclose(img_a.affine, img_b.affine), (
+        f"different affines:\n{img_a.affine}\n{img_b.affine}"
+    )
 
     # compare data
     np.testing.assert_allclose(
