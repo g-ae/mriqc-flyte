@@ -115,30 +115,15 @@ def test_dice_multilabel(tmp_path):
     mask_a[2] = 2
     mask_b[3] = 2
 
-    # totals: 1: 48, 2: 32
-    # weights: 1: (1/48²), 2: (1/32²), total ≃ 0,001411
-    # weighted avg:
-    # (2/3 * (1/48²) + 0 * (1/32²)) / 0.001411 ≃ 0.205
-
-    assert (
-        round(
-            dice(
-                save(tmp_path / "multi_a.nii.gz", mask_a),
-                save(tmp_path / "multi_b.nii.gz", mask_b),
-            ),
-            3,
-        )
-        == 0.205
-    )
+    a = save(tmp_path / "multi_a.nii.gz", mask_a)
+    b = save(tmp_path / "multi_b.nii.gz", mask_b)
+    assert dice(a, b, label=1) == pytest.approx(2 / 3)
+    assert dice(a, b, label=2) == 0
+    assert mean_dice(a, b) == pytest.approx(1 / 3)
+    assert mean_dice(a, b, weighted=True) == pytest.approx(0.205, abs=1e-3)
 
 
-def test_dice_novalues(tmp_path):
-    mask = np.zeros((0,), dtype="uint8")
-    file = save(tmp_path / "empty.nii.gz", mask)
+def test_dice_empty(tmp_path):
+    file = save(tmp_path / "empty.nii.gz", np.zeros((4, 4, 4), dtype="uint8"))
     assert dice(file, file) == 1.0
-
-
-def test_dice_novalues_specifiedlabel(tmp_path):
-    mask = np.zeros((0,), dtype="uint8")
-    file = save(tmp_path / "empty.nii.gz", mask)
-    assert dice(file, file, 2) == 1.0
+    assert dice(file, file, label=2) == 1.0

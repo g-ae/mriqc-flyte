@@ -125,41 +125,33 @@ def _dice_single(a, b) -> float:
 
 def dice(a, b, label: int | None = None) -> float:
     """Return the Dice coefficient of two masks, from 0 (disjoint) to 1 (identical).
-    A label set as `None` will do multi-label Dice coefficient:
-        The Dice's values are calculated based on the volume of the label:
-        Weight for label with volume of 20 : **1/20²**
-        This penalizes low Dices much more than high ones.
 
-    If `a` and `b` are empty, Dice coefficient is 1 because they are equal.
-
-    A mask voxel is a representation of what the voxel in the image represents.
-    Atropos gives us labels for the mask, 1 for CSF, 2 and 3 for gray and white matter respectively
+    A voxel is in the mask when it is above 0, or, with ``label``, when it equals ``label``.
+    Two empty masks give 1: they are identical.
     """
     data_a = np.asanyarray(_load(a).dataobj)
     data_b = np.asanyarray(_load(b).dataobj)
-
     if label is None:
-        full_data = [*data_a.flatten(), *data_b.flatten()]
-        present_labels = set(full_data)
-        dices = []
-        weights = []
+        return _dice_single(data_a > 0, data_b > 0)
+    return _dice_single(data_a == label, data_b == label)
 
-        for current_label in present_labels:
-            if current_label != 0:
-                data_a_mask = data_a == current_label
-                data_b_mask = data_b == current_label
 
-                dices.append(_dice_single(data_a_mask, data_b_mask))
-                weights.append(
-                    1 / ((np.count_nonzero(data_a_mask) + np.count_nonzero(data_b_mask)) ** 2)
-                )
+def mean_dice(a, b, weighted: bool = False) -> float:
+    """Return the mean Dice over the labels of two label maps (0 is the background).
 
-        if not dices:
-            # if no data is given
-            return 1.0
-
-        # apply weights
-        return np.average(dices, weights=weights)
-
-    else:
-        return _dice_single(data_a == label, data_b == label)
+    With ``weighted``, each label counts 1/N², N being its voxels in both maps, so small labels
+    count more. Two maps without labels give 1. A test should check each label with
+    ``dice(a, b, label)`` instead: a mean can hide a bad label.
+    """
+    data_a = np.asanyarray(_load(a).dataobj)
+    data_b = np.asanyarray(_load(b).dataobj)
+    labels = np.unique([data_a, data_b])  # Extract labels from both maps
+    labels = labels[labels > 0]  # Drop label 0: it is the background
+    if labels.size == 0:
+        return 1.0
+    dices, weights = [], []
+    for label in labels:
+        in_a, in_b = data_a == label, data_b == label
+        dices.append(_dice_single(in_a, in_b))
+        weights.append(1 / (np.count_nonzero(in_a) + np.count_nonzero(in_b)) ** 2)
+    return float(np.average(dices, weights=weights if weighted else None))
