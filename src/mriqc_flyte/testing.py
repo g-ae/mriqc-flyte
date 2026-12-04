@@ -168,13 +168,13 @@ def mean_dice(a, b, weighted: bool = False) -> float:
     return float(np.average(dices, weights=weights if weighted else None))
 
 
-def compare_iqms(iqms_a: str | dict[str, Any], iqms_b: str | dict[str, Any]) -> dict[str, float]:
-    """Return the relative difference (`|b - a| / |a|`) of each numeric IQM,
-    with ``iqms_a`` the reference.
+def compare_iqms(
+    iqms_a: str | Path | dict[str, Any], iqms_b: str | Path | dict[str, Any]
+) -> dict[str, float]:
+    """Return the relative difference of each numeric IQM, with ``iqms_a`` the reference.
 
-    When the value in `iqms_a` is 0, the relative difference is `|b - a|`.
-
-    `iqms_a` must be either the path to a Parquet file, or a dict with the parquet's data.
+    The difference is ``|b - a| / |a|``, or ``|b - a|`` when ``a`` is 0. Each argument is
+    the path of a ``+iqms.parquet`` table or a dict of IQMs.
     """
 
     # if parameters are parquet paths
