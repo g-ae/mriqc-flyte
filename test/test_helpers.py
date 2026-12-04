@@ -31,7 +31,13 @@ from flyte.io import File
 from niworkflows.interfaces.nibabel import ApplyMask
 from utils import save
 
-from mriqc_flyte._helpers import localize, new_workdir, run_interface, upload
+from mriqc_flyte._helpers import (
+    localize,
+    new_workdir,
+    run_interface,
+    upload,
+    upload_list,
+)
 
 
 def test_run_interface(tmp_path):
@@ -82,3 +88,11 @@ def test_upload_file(tmp_path):
     out = asyncio.run(upload(tmp_path / "a.nii.gz"))
 
     assert out.path == str(tmp_path / "a.nii.gz")
+
+
+def upload_list_file(tmp_path):
+    files = [(tmp_path / f"file{i}.nii.gz").write_bytes(b"a") for i in range(4)]
+    out = asyncio.run(upload_list(files))
+
+    for i in range(len(out)):
+        assert out[i].path == str(tmp_path / f"file{i}.nii.gz")
