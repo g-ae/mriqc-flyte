@@ -22,11 +22,6 @@
 #
 """Tests for the functions in src/mriqc_flyte/testing.py"""
 
-import json
-import os
-from pathlib import Path
-
-import nibabel as nb
 import numpy as np
 import pytest
 from utils import save
@@ -34,46 +29,21 @@ from utils import save
 from mriqc_flyte.testing import assert_images_close, dice
 
 
-@pytest.fixture
-def flyte_baseline_prefix():
-    return os.getenv("MRIQC_FLYTE_BASELINE", "/baseline")
+def test_identical_images(tmp_path):
+    data = np.arange(27, dtype="float32").reshape(3, 3, 3)
+    a = save(tmp_path / "a.nii.gz", data)
+    b = save(tmp_path / "b.nii.gz", data)
+    assert_images_close(a, b, rtol=1e-6, atol=0)
 
 
-@pytest.fixture
-def niigz_files_baseline(flyte_baseline_prefix):
-    base_path = Path(flyte_baseline_prefix) / "run-1" / "work" / "mriqc_wf" / "anatMRIQC"
-    return list(base_path.glob("**/*.nii.gz"))
-
-
-@pytest.fixture
-def iqms_json_file_run1(flyte_baseline_prefix):
-    with open(f"{flyte_baseline_prefix}/run-1/out/sub-50137/anat/sub-50137_T1w.json") as f:
-        file = json.load(f)
-
-    return file
-
-
-# assert_images_close
-@pytest.mark.baseline
-def test_assert_images_close_same_file(niigz_files_baseline):
-    # find one file
-    file = niigz_files_baseline[0]
-
-    img = nb.load(file)
-
-    assert_images_close(img, img, 1e-6, 0.05)
-
-
-@pytest.mark.baseline
-def test_assert_images_close_different_files(niigz_files_baseline):
-    file1 = niigz_files_baseline[0]
-    file2 = niigz_files_baseline[1]
-
-    a = nb.load(file1)
-    b = nb.load(file2)
-
-    with pytest.raises(AssertionError, match="different data"):
-        assert_images_close(a, b, 1e-6, 0.05)
+def test_shifted_affine(tmp_path):
+    data = np.arange(27, dtype="float32").reshape(3, 3, 3)
+    shifted = np.eye(4)
+    shifted[0, 3] = 1  # A shift of 1 mm along x
+    a = save(tmp_path / "a.nii.gz", data)
+    b = save(tmp_path / "b.nii.gz", data, shifted)
+    with pytest.raises(AssertionError, match="affine"):
+        assert_images_close(a, b, rtol=0, atol=10)
 
 
 def test_one_changed_voxel(tmp_path):
