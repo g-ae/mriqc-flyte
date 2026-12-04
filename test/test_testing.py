@@ -1,0 +1,99 @@
+# emacs: -*- mode: python; py-indent-offset: 4; indent-tabs-mode: nil -*-
+# vi: set ft=python sts=4 ts=4 sw=4 et:
+#
+# Copyright The NiPreps Developers <nipreps@gmail.com>
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+#
+# We support and encourage derived works from this project, please read
+# about our expectations at
+#
+#     https://www.nipreps.org/community/licensing/
+#
+"""Tests for the functions in src/mriqc_flyte/testing.py"""
+
+import numpy as np
+import pytest
+from utils import save
+
+from mriqc_flyte.testing import assert_images_close, dice, mean_dice
+
+
+def test_identical_images(tmp_path):
+    data = np.arange(27, dtype="float32").reshape(3, 3, 3)
+    a = save(tmp_path / "a.nii.gz", data)
+    b = save(tmp_path / "b.nii.gz", data)
+    assert_images_close(a, b, rtol=1e-6, atol=0)
+
+
+def test_shifted_affine(tmp_path):
+    data = np.arange(27, dtype="float32").reshape(3, 3, 3)
+    shifted = np.eye(4)
+    shifted[0, 3] = 1  # A shift of 1 mm along x
+    a = save(tmp_path / "a.nii.gz", data)
+    b = save(tmp_path / "b.nii.gz", data, shifted)
+    with pytest.raises(AssertionError, match="affine"):
+        assert_images_close(a, b, rtol=0, atol=10)
+
+
+def test_one_changed_voxel(tmp_path):
+    data = np.arange(27, dtype="float32").reshape(3, 3, 3)
+    a = save(tmp_path / "a.nii.gz", data)
+    data[1, 1, 1] += 1
+    b = save(tmp_path / "b.nii.gz", data)
+    with pytest.raises(AssertionError):
+        assert_images_close(a, b, rtol=1e-6, atol=0)
+
+
+# dice tests
+def test_dice_half(tmp_path):
+    mask_a = np.zeros((4, 4, 4), dtype="uint8")
+    mask_a[:2] = 1  # 32 voxels
+    mask_b = np.zeros((4, 4, 4), dtype="uint8")
+    mask_b[1:3] = 1  # 32 voxels, 16 of them in mask_a
+
+    # 16 only a
+    # 16 a + b
+    # 16 only b
+
+    assert dice(save(tmp_path / "a.nii.gz", mask_a), save(tmp_path / "b.nii.gz", mask_b)) == 0.5
+
+
+def test_dice_multilabel(tmp_path):
+    mask_a = np.zeros((4, 4, 4), dtype="uint8")
+    mask_b = np.zeros((4, 4, 4), dtype="uint8")
+
+    # a, 0-1 : 1, 32 voxels
+    # b, 0   : 1, 16 voxels
+    # 16 overlap -> dice = 32 / (32 + 16) = 2/3
+    mask_a[:2] = 1
+    mask_b[0] = 1
+
+    # a, 2  : 2, 16 voxels
+    # b, 3  : 2, 16 voxels
+    # no overlap -> dice = 0 / 32 = 0
+    mask_a[2] = 2
+    mask_b[3] = 2
+
+    a = save(tmp_path / "multi_a.nii.gz", mask_a)
+    b = save(tmp_path / "multi_b.nii.gz", mask_b)
+    assert dice(a, b, label=1) == pytest.approx(2 / 3)
+    assert dice(a, b, label=2) == 0
+    assert mean_dice(a, b) == pytest.approx(1 / 3)
+    assert mean_dice(a, b, weighted=True) == pytest.approx(0.205, abs=1e-3)
+
+
+def test_dice_empty(tmp_path):
+    file = save(tmp_path / "empty.nii.gz", np.zeros((4, 4, 4), dtype="uint8"))
+    assert dice(file, file) == 1.0
+    assert dice(file, file, label=2) == 1.0
