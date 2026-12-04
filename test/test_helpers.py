@@ -22,15 +22,24 @@
 #
 """Tests for the helper functions."""
 
+import asyncio
 from os import listdir
 from pathlib import Path
 
 import numpy as np
 from mriqc import config
+from flyte.io import File
 from niworkflows.interfaces.nibabel import ApplyMask
 from utils import save
 
-from mriqc_flyte._helpers import mriqc_loggers, new_workdir, run_interface
+from mriqc_flyte._helpers import (
+    localize,
+    new_workdir,
+    run_interface,
+    upload,
+    upload_list,
+    mriqc_loggers,
+)
 
 
 def test_run_interface(tmp_path):
@@ -85,3 +94,32 @@ def test_resource_monitor_off(tmp_path):
     assert interface.resource_monitor  # nipype's default
     run_interface(interface, new_workdir(tmp_path, "applymask"), in_file=t1w, in_mask=mask)
     assert interface.resource_monitor is False
+
+
+def test_localize(tmp_path):
+    (tmp_path / "a.nii.gz").write_bytes(b"a")
+    a = File.from_local_sync(str(tmp_path / "a.nii.gz"))
+    path, nothing, paths = asyncio.run(localize(a, None, [a, a]))
+    assert path == str(tmp_path / "a.nii.gz")
+    assert nothing is None
+    assert tuple(paths) == (a.path, a.path)
+
+
+def test_upload_none():
+    out = asyncio.run(upload(None))
+    assert out is None
+
+
+def test_upload_file(tmp_path):
+    (tmp_path / "a.nii.gz").write_bytes(b"a")
+    out = asyncio.run(upload(tmp_path / "a.nii.gz"))
+
+    assert out.path == str(tmp_path / "a.nii.gz")
+
+
+def upload_list_file(tmp_path):
+    files = [(tmp_path / f"file{i}.nii.gz").write_bytes(b"a") for i in range(4)]
+    out = asyncio.run(upload_list(files))
+
+    for i in range(len(out)):
+        assert out[i].path == str(tmp_path / f"file{i}.nii.gz")
