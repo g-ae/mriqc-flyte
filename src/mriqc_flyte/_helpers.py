@@ -88,10 +88,10 @@ async def upload(path: str | Path | None) -> File | None:
     """Turn a local path into a ``File`` that a task can return. ``None`` stays ``None``.
 
     ```python
-    def do(file: File) -> File:
-        local_path = localize(file)
+    async def do(file: File) -> File:
+        (local_path,) = await localize(file)
         ... # function
-        return upload(new_data)
+        return await upload(new_data)
     ```"""
     if path is None:
         return None
@@ -103,10 +103,10 @@ async def upload_list(paths: list[str | Path]) -> list[File]:
     """Upload several local paths at the same time, in the same order.
 
     ```python
-    def do(file: File) -> File:
-        local_path = localize(file)
+    async def do(file: File) -> File:
+        (local_path, ) = await localize(file)
         ... # function
-        return upload_list([data1_path, data2_path])
+        return await upload_list([data1_path, data2_path])
     ```
     """
     return list(await asyncio.gather(*(upload(f) for f in paths)))
