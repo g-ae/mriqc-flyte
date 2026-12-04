@@ -73,10 +73,7 @@ def test_dice_half(tmp_path):
     # 16 a + b
     # 16 only b
 
-    assert (
-        dice(save(tmp_path / "a.nii.gz", mask_a), save(tmp_path / "b.nii.gz", mask_b))
-        == 0.5
-    )
+    assert dice(save(tmp_path / "a.nii.gz", mask_a), save(tmp_path / "b.nii.gz", mask_b)) == 0.5
 
 
 def test_dice_multilabel(tmp_path):
