@@ -36,7 +36,8 @@ def mriqc_loggers() -> None:
     because ``init`` reconfigures the logging handlers for the entire process,
     so every time this function is called, the logging configuration would be reset.
 
-    Without this, a warning fails with ``AttributeError: 'NoneType' object has no attribute 'warning'``.
+    Without this, a warning fails with ``AttributeError: 'NoneType' object has
+    no attribute 'warning'``.
     """
     from mriqc import config
     from nipype import logging as nipype_logging
