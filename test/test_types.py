@@ -83,12 +83,8 @@ def test_frozen(anat):
 def test_anat_input_matches_mriqc():
     baseline = Path(os.environ["MRIQC_FLYTE_BASELINE"])
     anat = anat_input_from_path(baseline / "bids", RELPATH)
-    sidecar = baseline / "run-1/out/sub-50137/anat/sub-50137_T1w.json"
+    sidecar = baseline / "run-1/out/sub-50137/anat/sub-50137_T1w+iqms.json"
     bids_meta = json.loads(sidecar.read_text())["bids_meta"]
     print(bids_meta)  # pytest -s shows it
-    merged = (
-        anat.metadata
-        | anat.entities
-        | {"dataset": bids_meta["dataset"], "modality": anat.modality}
-    )
+    merged = anat.metadata | anat.entities | {"dataset": bids_meta["dataset"]}
     assert merged == bids_meta

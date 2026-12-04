@@ -60,8 +60,8 @@ def anat_input_from_path(
     path = str(Path(bids_root) / relpath)
     if layout is None:
         layout = BIDSLayout(bids_root)
-    # A plain dict
-    metadata = layout.get_metadata(path)
+    # pybids returns a dict subclass (BIDSMetadata): store a plain dict
+    metadata = dict(layout.get_metadata(path))
     entities = layout.parse_file_entities(path)
 
     # The same as MRIQC (mriqc/utils/misc.py, _file_meta_and_size)
@@ -78,8 +78,6 @@ def anat_input_from_path(
         nifti_len = 1 if nii.dataobj.ndim == 3 else -1
     metadata["NumberOfVolumes"] = nifti_len
 
-    print("metadata", metadata)
-    print("entities", entities)
 
     return AnatInput(
         in_file=File.from_local_sync(path),
