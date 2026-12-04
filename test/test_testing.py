@@ -154,3 +154,14 @@ def test_assert_iqms_equal_different_sidecar(tmp_path):
             iqms,
             save_json(tmp_path / "data_diff+iqms.json", sidecar),
         )
+
+
+def test_assert_iqms_equal_int_as_float(tmp_path):
+    expected = tmp_path / "a+iqms.parquet"
+    pd.DataFrame([{"size_x": 256}]).to_parquet(expected)
+    iqms = tmp_path / "b+iqms.parquet"
+    pd.DataFrame([{"size_x": 256.0}]).to_parquet(iqms)
+    sidecar = save_json(tmp_path / "a+iqms.json", {"test": "hello"})
+
+    with pytest.raises(AssertionError, match="dtype"):
+        assert_iqm_files_equal(expected, sidecar, iqms, sidecar)

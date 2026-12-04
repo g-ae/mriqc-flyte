@@ -221,4 +221,4 @@ def assert_iqm_files_equal(expected_iqms, expected_sidecar, iqms, sidecar) -> No
     sidecar = Path(sidecar).read_bytes()
     expected_sidecar = Path(expected_sidecar).read_bytes()
 
-    assert sidecar == expected_sidecar
+    assert sidecar == expected_sidecar, f"different sidecars:\n{sidecar}\n{expected_sidecar}"
