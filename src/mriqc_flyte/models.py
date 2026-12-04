@@ -78,7 +78,6 @@ def anat_input_from_path(
         nifti_len = 1 if nii.dataobj.ndim == 3 else -1
     metadata["NumberOfVolumes"] = nifti_len
 
-
     return AnatInput(
         in_file=File.from_local_sync(path),
         bids_relpath=relpath,
