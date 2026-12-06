@@ -34,9 +34,9 @@ from nipype.interfaces.base.traits_extension import isdefined
 def mriqc_loggers() -> None:
     """Give MRIQC's ``config.loggers`` the nipype loggers that its interfaces log through.
 
-    These loggers are set by ``mriqc.config.logging.init()``, which is never called in this port
-    because ``init`` reconfigures the logging handlers for the entire process,
-    so every time this function is called, the logging configuration would be reset.
+    MRIQC's loggers are set by ``mriqc.config.loggers.init()``, but it also reconfigures
+    nipype's logging and the root logger for the whole process. Instead, this function only
+    points the missing MRIQC loggers at nipype's own, the same ones ``init()`` would use.
 
     Without this, a warning fails with ``AttributeError: 'NoneType' object has
     no attribute 'warning'``.
