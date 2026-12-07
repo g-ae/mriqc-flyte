@@ -21,3 +21,34 @@
 #     https://www.nipreps.org/community/licensing/
 #
 """Tasks used by several workflows (skull-stripping)"""
+
+import tempfile
+from pathlib import Path
+
+from flyte.io import File
+
+from mriqc_flyte._helpers import localize, new_workdir, run_interface, upload
+from mriqc_flyte.env import anat_env
+
+
+def clip_intensity_impl(in_file: str, cwd: str | Path) -> str:
+    """Clip the extreme intensities of the image (MRIQC's ``pre_clip``).
+
+    The thresholds are the 10th and 99.9th percentiles of the positive voxels of a
+    median-filtered copy, so that a few bright voxels don't set them. The image is clipped to
+    them, rescaled to 0 to 255 and saved as ``int16``. Returns the path of ``clipped.nii.gz``.
+    """
+    from niworkflows.interfaces.nibabel import IntensityClip
+
+    outputs = run_interface(IntensityClip(p_min=10, p_max=99.9), cwd=cwd, in_file=in_file)
+
+    return outputs["out_file"]
+
+
+@anat_env.task
+async def clip_intensity(in_file: File) -> File:
+    """Clip the conformed image, first of the skull-stripping steps."""
+    (in_path,) = await localize(in_file)
+    cwd = new_workdir(tempfile.gettempdir(), "clip_intensity")
+    out_path = clip_intensity_impl(in_path, cwd)
+    return await upload(out_path)
