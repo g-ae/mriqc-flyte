@@ -28,11 +28,13 @@ from pathlib import Path
 
 import numpy as np
 from flyte.io import File
+from mriqc import config
 from niworkflows.interfaces.nibabel import ApplyMask
 from utils import save
 
 from mriqc_flyte._helpers import (
     localize,
+    mriqc_loggers,
     new_workdir,
     run_interface,
     upload,
@@ -67,6 +69,31 @@ def test_new_workdir(tmp_path):
         and fname.startswith("step-")
         and sname.startswith("step-")
     )
+
+
+def test_mriqc_loggers(monkeypatch):
+    monkeypatch.setattr(config.loggers, "interface", None)
+    mriqc_loggers()
+    assert config.loggers.interface is not None
+
+
+def test_conform_image_gets_the_loggers(tmp_path, monkeypatch):
+    from mriqc.interfaces import ConformImage
+
+    monkeypatch.setattr(config.loggers, "interface", None)
+
+    t1w = save(tmp_path / "t1w.nii.gz", np.ones((4, 4, 4), dtype="float32"))
+    run_interface(ConformImage(), cwd=tmp_path, in_file=t1w)
+    assert config.loggers.interface is not None
+
+
+def test_resource_monitor_off(tmp_path):
+    t1w = save(tmp_path / "t1w.nii.gz", np.ones((4, 4, 4), dtype="float32"))
+    mask = save(tmp_path / "mask.nii.gz", np.ones((4, 4, 4), dtype="uint8"))
+    interface = ApplyMask()
+    assert interface.resource_monitor  # nipype's default
+    run_interface(interface, new_workdir(tmp_path, "applymask"), in_file=t1w, in_mask=mask)
+    assert interface.resource_monitor is False
 
 
 def test_localize(tmp_path):
