@@ -21,3 +21,34 @@
 #     https://www.nipreps.org/community/licensing/
 #
 """sMRI tasks and the anat_qc parent task"""
+
+import tempfile
+from pathlib import Path
+
+from flyte.io import File
+
+from mriqc_flyte._helpers import localize, new_workdir, run_interface, upload
+from mriqc_flyte.env import anat_env
+
+
+def conform_impl(in_file: str, cwd: str | Path) -> str:
+    """Conform the input image (MRIQC's ``conform`` node).
+
+    Drops a trailing fourth dimension of size one and reorients
+    the array to RAS (array axes running towards the subject's Right, Anterior and Superior).
+
+    Returns a path to the conformed image (`cwd/{prefix}_conformed{ext}`)
+    """
+    from mriqc.interfaces import ConformImage
+
+    outputs = run_interface(ConformImage(check_dtype=False), cwd=cwd, in_file=in_file)
+    return outputs["out_file"]
+
+
+@anat_env.task
+async def conform(in_file: File) -> File:
+    """Conform the input scan, the first step of the sMRI workflow."""
+    (in_path,) = await localize(in_file)
+    cwd = new_workdir(tempfile.gettempdir(), "conform")
+    out_path = conform_impl(in_path, cwd)
+    return await upload(out_path)
