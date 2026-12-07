@@ -34,9 +34,9 @@ from mriqc_flyte.env import anat_env
 def clip_intensity_impl(in_file: str, cwd: str | Path) -> str:
     """Clip the extreme intensities of the image (MRIQC's ``pre_clip``).
 
-    Clips the image between the 10th and 99.9th percentiles of its positive voxels,
-    computed on a median-filtered copy so that isolated bright voxels do not move the thresholds
-    (issue #13)
+    The thresholds are the 10th and 99.9th percentiles of the positive voxels of a
+    median-filtered copy, so that a few bright voxels don't set them. The image is clipped to
+    them, rescaled to 0 to 255 and saved as ``int16``. Returns the path of ``clipped.nii.gz``.
     """
     from niworkflows.interfaces.nibabel import IntensityClip
 
