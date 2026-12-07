@@ -97,3 +97,10 @@ class SkullStrip:
     """The brain mask from SynthStrip, passed through unchanged."""
     bias: File
     """The estimated bias field."""
+
+
+@dataclass(frozen=True)
+class Registration:
+    fwd_xfm: File
+    inv_xfm: File
+    report: File
