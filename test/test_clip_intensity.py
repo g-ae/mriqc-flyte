@@ -22,38 +22,22 @@
 #
 """Tests for ClipIntensity interface"""
 
-import os
-from pathlib import Path
-
 import flyte
 import nibabel as nb
 import numpy as np
 import pytest
 from flyte.io import File
-from utils import find_file
 
-from mriqc_flyte.shared import clip_intensity
-from mriqc_flyte.testing import TOLERANCES, assert_images_close
+from mriqc_flyte.shared import clip_intensity, clip_intensity_impl
+from mriqc_flyte.testing import TOLERANCES, assert_images_close, baseline_node
 
 
 @pytest.mark.baseline
-def test_clip_real_image():
-    baseline = Path(str(os.getenv("MRIQC_FLYTE_BASELINE")))
-    anatMRIQC_path = baseline / "run-1" / "work" / "mriqc_wf" / "anatMRIQC"
-
-    in_file = find_file(
-        anatMRIQC_path,
-        "sub-50137_T1w_conformed.nii.gz",
-    )
-
-    out = flyte.run(clip_intensity, in_file=File.from_local_sync(in_file))
-
-    comparison = find_file(
-        anatMRIQC_path,
-        "synthstrip_wf/**/pre_clip/clipped.nii.gz",
-    )
-
-    assert_images_close(out.outputs()[0].path, comparison, TOLERANCES["numpy"]["rtol"], 0.0)
+def test_clip_intensity(tmp_path):
+    node = baseline_node("run-1", "synthstrip_wf", "pre_clip")
+    out = clip_intensity_impl(node["inputs"]["in_file"], tmp_path)
+    rtol = TOLERANCES["numpy"]["rtol"]
+    assert_images_close(node["outputs"]["out_file"], out, rtol=rtol, atol=0)
 
 
 def test_clip_intensity_task(tmp_path):
