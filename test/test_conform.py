@@ -38,11 +38,19 @@ def test_conform(tmp_path):
     out = conform_impl(node["inputs"]["in_file"], tmp_path)
     rtol = TOLERANCES["numpy"]["rtol"]
     assert_images_close(node["outputs"]["out_file"], out, rtol=rtol, atol=0)
+    # get_fdata() hides the data type: check it apart (check_dtype=False keeps the input's)
+    assert nb.load(out).get_data_dtype() == nb.load(node["inputs"]["in_file"]).get_data_dtype()
 
 
 def test_conform_task(tmp_path):
     data = np.arange(4 * 5 * 6, dtype="int16").reshape(4, 5, 6, 1)  # a 4th axis of size 1
+    affine = np.diag([-2.0, 2.0, 2.0, 1.0])  # LAS, like the test T1w: x runs right to left
     path = tmp_path / "sub-01_T1w.nii.gz"
-    nb.Nifti1Image(data, np.eye(4)).to_filename(path)
+    nb.Nifti1Image(data, affine).to_filename(path)
     out = flyte.run(conform, in_file=File.from_local_sync(str(path))).outputs()[0]
-    assert nb.load(out.path).shape == (4, 5, 6)
+    img = nb.load(out.path)
+    assert img.shape == (4, 5, 6)
+    assert nb.aff2axcodes(img.affine) == ("R", "A", "S")
+    assert img.get_data_dtype() == np.int16  # check_dtype=False keeps it
+    # The same voxels, with x flipped
+    np.testing.assert_array_equal(np.asanyarray(img.dataobj), data[::-1, :, :, 0])
