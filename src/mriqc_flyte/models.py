@@ -85,3 +85,15 @@ def anat_input_from_path(
         metadata=metadata,
         entities=entities,
     )
+
+
+@dataclass(frozen=True)
+class SkullStrip:
+    """The outputs of the skull-stripping (``n4_post``)."""
+
+    corrected: File
+    """The clipped image, bias-corrected with the brain mask as weight."""
+    mask: File
+    """The brain mask from SynthStrip, passed through unchanged."""
+    bias: File
+    """The estimated bias field."""

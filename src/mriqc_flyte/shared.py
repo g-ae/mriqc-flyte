@@ -30,6 +30,42 @@ from nipype.interfaces.ants import N4BiasFieldCorrection
 
 from mriqc_flyte._helpers import localize, new_workdir, run_interface, upload
 from mriqc_flyte.env import anat_env
+from mriqc_flyte.models import SkullStrip
+
+
+def n4_post_impl(in_file: str, mask: str, nthreads: int, cwd: str | Path) -> dict[str, str]:
+    """Run the second N4 bias-field correction (MRIQC's ``post_n4`` node).
+
+    The input is the clipped image (not the output of ``n4_pre``), and the SynthStrip mask is
+    the weight image. Returns the paths of the corrected image and of the bias field, as
+    ``corrected`` and ``bias``.
+    """
+    outputs = run_interface(
+        N4BiasFieldCorrection(
+            dimension=3,
+            save_bias=True,
+            num_threads=nthreads,
+            n_iterations=[50] * 4,
+            copy_header=True,
+        ),
+        cwd,
+        input_image=in_file,
+        weight_image=mask,
+    )
+    return {"corrected": outputs["output_image"], "bias": outputs["bias_image"]}
+
+
+@anat_env.task
+async def n4_post(in_file: File, mask: File, nthreads: int) -> SkullStrip:
+    """Correct the clipped image again, weighted by the brain mask from SynthStrip."""
+    in_path, mask_path = await localize(in_file, mask)
+    cwd = new_workdir(tempfile.gettempdir(), "n4_post")
+    out = n4_post_impl(in_path, mask_path, nthreads, cwd)
+    return SkullStrip(
+        corrected=await upload(out["corrected"]),
+        mask=mask,
+        bias=await upload(out["bias"]),
+    )
 
 
 def clip_intensity_impl(in_file: str, cwd: str | Path) -> str:
