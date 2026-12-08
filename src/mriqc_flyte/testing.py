@@ -50,6 +50,9 @@ TOLERANCES = {
     "numpy": {"rtol": 1e-6},
     # N4 is an iterative fit: its last digits change with the ANTs build
     "n4": {"rtol": 1e-4},
+    # SynthStrip is a neural network: the baseline runs give the same mask, but another PyTorch
+    # or CPU can flip a few voxels at the edge of the brain. Expect 1.0 in the dev container.
+    "synthstrip": {"dice": 0.999},
 }
 
 
