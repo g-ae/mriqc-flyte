@@ -101,6 +101,11 @@ class SkullStrip:
 
 @dataclass(frozen=True)
 class Registration:
+    """The outputs of the registration to the template (``register``)."""
+
     fwd_xfm: File
+    """The composite transform from the subject to the template."""
     inv_xfm: File
+    """Its inverse, from the template to the subject."""
     report: File
+    """The report of the registration (an SVG)."""

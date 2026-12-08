@@ -62,14 +62,9 @@ def register_impl(
 ) -> dict[str, str]:
     """Register the bias-corrected image to the template (MRIQC's ``SpatialNormalization``).
 
-    Returns the composite transform, inverse composite transform and report files, as a dict:
-    ```
-    {
-        "fwd_xfm": "path",
-        "inv_xfm": "path",
-        "report": "path",
-    }
-    ```"""
+    Returns the paths of the composite transform from the subject to the template, of its
+    inverse and of the report, as ``fwd_xfm``, ``inv_xfm`` and ``report``.
+    """
     reference_mask = str(get_template(template_id, resolution=2, desc="brain", suffix="mask"))
     outputs = run_interface(
         SpatialNormalizationRPT(generate_report=True),
@@ -99,7 +94,7 @@ async def register(
     nthreads: int,
     ants_float: bool,
 ) -> Registration:
-    """Conform the input scan, the first step of the sMRI workflow."""
+    """Register the bias-corrected image to the template."""
     moving, moving_mask = await localize(moving, moving_mask)
     cwd = new_workdir(tempfile.gettempdir(), "mni_registration")
     out = register_impl(
