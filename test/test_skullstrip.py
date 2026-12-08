@@ -52,9 +52,11 @@ def test_skullstrip_wf():
     baseline_bias = baseline_post_n4["outputs"]["bias_image"]
     baseline_mask = baseline_synthstrip["outputs"]["out_mask"]
 
-    assert_images_close(out.corrected.path, baseline_corrected, TOLERANCES["n4"]["rtol"], 1e-2)
-    assert_images_close(out.bias.path, baseline_bias, TOLERANCES["n4"]["rtol"], 1e-2)
-    assert dice(out.mask.path, baseline_mask) > TOLERANCES["synthstrip"]
+    # The baseline goes first: the tolerance is relative to it
+    rtol = TOLERANCES["n4"]["rtol"]
+    assert_images_close(baseline_corrected, out.corrected.path, rtol=rtol, atol=0)
+    assert_images_close(baseline_bias, out.bias.path, rtol=rtol, atol=0)
+    assert dice(baseline_mask, out.mask.path) >= TOLERANCES["synthstrip"]["dice"]
 
 
 def test_skullstrip_wiring(tmp_path, monkeypatch):
@@ -101,8 +103,10 @@ def test_skullstrip_wiring(tmp_path, monkeypatch):
         tmp_path / "clipped_corrected_desc-brain_mask.nii.gz"
     )
 
+    assert calls["clip_intensity"]["in_file"].path == in_file.path
+    assert calls["synthstrip"]["model"] == "model.pt"
     assert calls["n4_pre"]["nthreads"] == 3
     assert calls["synthstrip"]["nthreads"] == 3
-    assert calls["n4_pre"]["nthreads"] == 3
+    assert calls["n4_post"]["nthreads"] == 3
 
     assert isinstance(out, SkullStrip)
