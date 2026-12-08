@@ -23,7 +23,6 @@
 """Tests for MapNode tpms_std2t1w"""
 
 import pytest
-import templateflow
 
 from mriqc_flyte._helpers import new_workdir
 from mriqc_flyte.anat import project_tpms_impl
@@ -34,31 +33,22 @@ from mriqc_flyte.testing import TOLERANCES, assert_images_close, baseline_node
 @pytest.mark.baseline
 def test_project_tpms_task(tmp_path):
     node = baseline_node("run-1", "SpatialNormalization", "tpms_std2t1w")
-
-    tpms = [
-        str(p)
-        for p in templateflow.api.get(
-            "MNI152NLin2009cAsym",
-            suffix="probseg",
-            resolution=1,
-            label=["CSF", "GM", "WM"],
-        )
-    ]
+    # A MapNode: one dict of inputs per map
+    tpms = [inputs["input_image"] for inputs in node["inputs"]]
+    first = node["inputs"][0]
 
     cwd = new_workdir(tmp_path, "project_tpms")
 
     outputs = project_tpms_impl(
         tpms=tpms,
-        reference=node["inputs"][0]["reference_image"],
-        inv_xfm=node["inputs"][0]["transforms"][0],
-        ants_float=False,
+        reference=first["reference_image"],
+        inv_xfm=first["transforms"][0],
+        ants_float=first["float"],
         cwd=cwd,
     )
 
-    for i in range(len(outputs)):
-        assert_images_close(
-            node["outputs"]["output_image"][i],
-            outputs[i],
-            rtol=TOLERANCES["project_tpms"]["rtol"],
-            atol=0,
-        )
+    expected = node["outputs"]["output_image"]
+    assert len(expected) == 3
+    # strict=True: the test fails if the impl returns fewer maps than the baseline
+    for ref, out in zip(expected, outputs, strict=True):
+        assert_images_close(ref, out, rtol=TOLERANCES["project_tpms"]["rtol"], atol=0)
