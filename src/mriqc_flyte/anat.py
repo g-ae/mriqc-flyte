@@ -82,7 +82,6 @@ def register_impl(
         num_threads=nthreads,
         float=ants_float,
     )
-    print("register_impl outputs:", outputs)
     return {
         "fwd_xfm": outputs["composite_transform"],
         "inv_xfm": outputs["inverse_composite_transform"],
@@ -92,7 +91,13 @@ def register_impl(
 
 @anat_env.task
 async def register(
-    moving: File, moving_mask: File, modality, template_id, flavor, nthreads, ants_float
+    moving: File,
+    moving_mask: File,
+    modality: str,
+    template_id: str,
+    flavor: str,
+    nthreads: int,
+    ants_float: bool,
 ) -> Registration:
     """Conform the input scan, the first step of the sMRI workflow."""
     moving, moving_mask = await localize(moving, moving_mask)
@@ -101,8 +106,8 @@ async def register(
         moving, moving_mask, modality, template_id, flavor, nthreads, ants_float, cwd
     )
     reg = Registration(
-        await upload(out["fwd_xfm"]),
-        await upload(out["inv_xfm"]),
-        await upload(out["report"]),
+        fwd_xfm=await upload(out["fwd_xfm"]),
+        inv_xfm=await upload(out["inv_xfm"]),
+        report=await upload(out["report"]),
     )
     return reg
