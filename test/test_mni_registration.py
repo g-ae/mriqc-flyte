@@ -24,12 +24,10 @@
 
 import os
 
-import flyte
 import pytest
-from flyte.io import File
 
-from mriqc_flyte.anat import register
-from mriqc_flyte.models import Registration
+from mriqc_flyte._helpers import new_workdir
+from mriqc_flyte.anat import register_impl
 from mriqc_flyte.testing import baseline_node
 
 
@@ -37,17 +35,17 @@ from mriqc_flyte.testing import baseline_node
 @pytest.mark.binaries
 def test_register(tmp_path):
     inputs = baseline_node("run-1", "SpatialNormalization", "SpatialNormalization")["inputs"]
-    print(inputs)  # flavor, template, float, num_threads, the images, ...
-    out: Registration = flyte.run(
-        register,
-        moving=File(path=inputs["moving_image"]),
-        moving_mask=File(path=inputs["moving_mask"]),
+    cwd = new_workdir(tmp_path, "SpatialNormalization")
+    outputs = register_impl(
+        moving=inputs["moving_image"],
+        moving_mask=inputs["moving_mask"],
         modality=inputs["reference"],
         template_id=inputs["template"],
         flavor=inputs["flavor"],
         nthreads=inputs["num_threads"],
         ants_float=inputs["float"],
-    ).outputs()[0]
-    assert os.path.exists(out.fwd_xfm.path)
-    assert os.path.exists(out.inv_xfm.path)
-    assert os.path.exists(out.report.path)
+        cwd=cwd,
+    )
+    assert os.path.exists(outputs["fwd_xfm"])
+    assert os.path.exists(outputs["inv_xfm"])
+    assert os.path.exists(outputs["report"])
