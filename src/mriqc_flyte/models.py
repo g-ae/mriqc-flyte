@@ -97,3 +97,15 @@ class SkullStrip:
     """The brain mask from SynthStrip, passed through unchanged."""
     bias: File
     """The estimated bias field."""
+
+
+@dataclass(frozen=True)
+class Registration:
+    """The outputs of the registration to the template (``register``)."""
+
+    fwd_xfm: File
+    """The composite transform from the subject to the template."""
+    inv_xfm: File
+    """Its inverse, from the template to the subject."""
+    report: File
+    """The report of the registration (an SVG)."""
