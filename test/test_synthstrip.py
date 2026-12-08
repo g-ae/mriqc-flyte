@@ -33,8 +33,7 @@ from mriqc_flyte.testing import TOLERANCES, baseline_node, dice
 def test_synthstrip(tmp_path):
     node = baseline_node("run-1", "synthstrip_wf", "synthstrip")
     inputs = node["inputs"]
-    print("inputs", inputs)
     out = synthstrip_impl(inputs["in_file"], inputs["model"], 1, tmp_path)
     overlap = dice(node["outputs"]["out_mask"], out)
-    print(f"Dice {overlap}")
-    assert overlap > TOLERANCES["synthstrip"]
+    print(f"Dice {overlap}")  # pytest -s shows it
+    assert overlap >= TOLERANCES["synthstrip"]["dice"]
