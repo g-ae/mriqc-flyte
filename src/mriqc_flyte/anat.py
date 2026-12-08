@@ -25,6 +25,7 @@
 import tempfile
 from pathlib import Path
 
+import templateflow.api
 from flyte.io import File
 
 from mriqc_flyte._helpers import localize, new_workdir, run_interface, upload
@@ -52,3 +53,51 @@ async def conform(in_file: File) -> File:
     cwd = new_workdir(tempfile.gettempdir(), "conform")
     out_path = conform_impl(in_path, cwd)
     return await upload(out_path)
+
+
+def project_tpms_impl(tpms, reference, inv_xfm, ants_float, cwd) -> list[str]:
+    from niworkflows.interfaces.fixes import FixHeaderApplyTransforms
+
+    outputs = []
+
+    for tpm in tpms:
+        out = run_interface(
+            FixHeaderApplyTransforms(
+                dimension=3, default_value=0, interpolation="Gaussian", float=ants_float
+            ),
+            cwd=cwd,
+            input_image=tpm,
+            reference_image=reference,
+            transforms=[inv_xfm],
+        )
+
+        outputs.append(out["output_image"])
+
+    return outputs
+
+
+@anat_env.task
+async def project_tpms(
+    reference: File, inv_xfm: File, template_id: str, ants_float: bool
+) -> list[File]:
+    reference_path, inv_xfm_path = await localize(reference, inv_xfm)
+    cwd = new_workdir(tempfile.gettempdir(), "tpms_std2t1w")
+    # fmt: off
+    tpms = [
+        str(p)
+        for p in templateflow.api.get(
+            template_id,
+            suffix="probseg",
+            resolution=1,
+            label=["CSF", "GM", "WM"]
+        )
+    ]
+    # fmt: on
+
+    # tpms is a list[str] with a path. the only thing that changes in that path is the label,
+    # sort the list to have the labels in alphabetical order
+    tpms.sort()
+
+    out = project_tpms_impl(tpms, reference_path, inv_xfm_path, ants_float, cwd)
+
+    return [await upload(s) for s in out]
