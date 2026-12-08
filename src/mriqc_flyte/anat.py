@@ -96,8 +96,9 @@ async def project_tpms(
     ]
 
     # tpms is a list[str] with a path. the only thing that changes in that path is the label,
-    # sort the list to have the labels in alphabetical order
-    tpms.sort()
+    # Later steps pick the maps by position: check TemplateFlow's order, as MRIQC relies on it
+    for tpm, label in zip(tpms, ["CSF", "GM", "WM"], strict=True):
+        assert f"_label-{label}_" in Path(tpm).name, f"{tpm} is not the {label} map"
 
     out = project_tpms_impl(tpms, reference_path, inv_xfm_path, ants_float, cwd)
 
