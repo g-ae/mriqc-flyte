@@ -26,9 +26,12 @@ import tempfile
 from pathlib import Path
 
 from flyte.io import File
+from niworkflows.interfaces.reportlets.registration import SpatialNormalizationRPT
+from templateflow.api import get as get_template
 
 from mriqc_flyte._helpers import localize, new_workdir, run_interface, upload
 from mriqc_flyte.env import anat_env
+from mriqc_flyte.models import Registration
 
 
 def conform_impl(in_file: str, cwd: str | Path) -> str:
@@ -52,3 +55,54 @@ async def conform(in_file: File) -> File:
     cwd = new_workdir(tempfile.gettempdir(), "conform")
     out_path = conform_impl(in_path, cwd)
     return await upload(out_path)
+
+
+def register_impl(
+    moving, moving_mask, modality, template_id, flavor, nthreads, ants_float, cwd
+) -> dict[str, str]:
+    """Register the bias-corrected image to the template (MRIQC's ``SpatialNormalization``).
+
+    Returns the paths of the composite transform from the subject to the template, of its
+    inverse and of the report, as ``fwd_xfm``, ``inv_xfm`` and ``report``.
+    """
+    reference_mask = str(get_template(template_id, resolution=2, desc="brain", suffix="mask"))
+    outputs = run_interface(
+        SpatialNormalizationRPT(generate_report=True),
+        cwd,
+        moving_image=moving,
+        moving_mask=moving_mask,
+        reference=modality,
+        reference_mask=reference_mask,
+        flavor=flavor,
+        num_threads=nthreads,
+        float=ants_float,
+    )
+    return {
+        "fwd_xfm": outputs["composite_transform"],
+        "inv_xfm": outputs["inverse_composite_transform"],
+        "report": outputs["out_report"],
+    }
+
+
+@anat_env.task
+async def register(
+    moving: File,
+    moving_mask: File,
+    modality: str,
+    template_id: str,
+    flavor: str,
+    nthreads: int,
+    ants_float: bool,
+) -> Registration:
+    """Register the bias-corrected image to the template."""
+    moving, moving_mask = await localize(moving, moving_mask)
+    cwd = new_workdir(tempfile.gettempdir(), "mni_registration")
+    out = register_impl(
+        moving, moving_mask, modality, template_id, flavor, nthreads, ants_float, cwd
+    )
+    reg = Registration(
+        fwd_xfm=await upload(out["fwd_xfm"]),
+        inv_xfm=await upload(out["inv_xfm"]),
+        report=await upload(out["report"]),
+    )
+    return reg
