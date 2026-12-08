@@ -58,12 +58,10 @@ async def clip_intensity(in_file: File) -> File:
 def n4_pre_impl(in_file: str, nthreads: int, cwd: str | Path) -> str:
     """Run the first N4 bias-field correction (MRIQC's ``pre_n4`` node).
 
-    Takes:
-    - `in_file` (input file)
-    - `nthreads` (number of threads this runs on)
-
-    In the current workflow, receives clipped image (from `clip_intensity`),
-    applies N4 and `SynthStrip` uses the output.
+    The input is the clipped image from ``clip_intensity``, and the result only feeds
+    SynthStrip. Returns the path of the corrected image. With ``nthreads=1``, as in the
+    baseline, the result should be MRIQC's; more threads can change the last digits, since
+    the order of the sums changes.
     """
     outputs = run_interface(
         N4BiasFieldCorrection(

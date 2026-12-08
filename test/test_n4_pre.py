@@ -33,4 +33,5 @@ from mriqc_flyte.testing import TOLERANCES, assert_images_close, baseline_node
 def test_n4_pre(tmp_path):
     node = baseline_node("run-1", "synthstrip_wf", "pre_n4")
     out = n4_pre_impl(node["inputs"]["input_image"], 1, tmp_path)
-    assert_images_close(node["outputs"]["output_image"], out, TOLERANCES["n4"]["rtol"], 0.01)
+    rtol = TOLERANCES["n4"]["rtol"]
+    assert_images_close(node["outputs"]["output_image"], out, rtol=rtol, atol=0)
