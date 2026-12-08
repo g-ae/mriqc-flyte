@@ -23,6 +23,7 @@
 """Tasks used by several workflows (skull-stripping)"""
 
 import tempfile
+from pathlib import Path
 
 from flyte.io import File
 from nipype.interfaces.ants import N4BiasFieldCorrection
@@ -32,18 +33,26 @@ from mriqc_flyte.env import anat_env
 from mriqc_flyte.models import SkullStrip
 
 
-def n4_post_impl(in_file, mask, nthreads, cwd) -> dict:
-    """Run the second N4 bias-field correction (MRIQC's ``post_n4`` node)"""
-    out = run_interface(
-        N4BiasFieldCorrection(),
-        cwd=cwd,
-        dimension=3,
+def n4_post_impl(in_file: str, mask: str, nthreads: int, cwd: str | Path) -> dict[str, str]:
+    """Run the second N4 bias-field correction (MRIQC's ``post_n4`` node).
+
+    The input is the clipped image (not the output of ``n4_pre``), and the SynthStrip mask is
+    the weight image. Returns the paths of the corrected image and of the bias field, as
+    ``corrected`` and ``bias``.
+    """
+    outputs = run_interface(
+        N4BiasFieldCorrection(
+            dimension=3,
+            save_bias=True,
+            num_threads=nthreads,
+            n_iterations=[50] * 4,
+            copy_header=True,
+        ),
+        cwd,
         input_image=in_file,
         weight_image=mask,
-        num_threads=nthreads,
-        save_bias=True,
     )
-    return {"corrected": out["output_image"], "bias": out["bias_image"]}
+    return {"corrected": outputs["output_image"], "bias": outputs["bias_image"]}
 
 
 @anat_env.task

@@ -36,10 +36,5 @@ def test_n4_post(tmp_path):
     inputs = node["inputs"]
     out = n4_post_impl(inputs["input_image"], inputs["weight_image"], 1, tmp_path)
     rtol = TOLERANCES["n4"]["rtol"]
-    assert_images_close(
-        out["corrected"],
-        node["outputs"]["output_image"],
-        rtol,
-        1e-2,
-    )
-    assert_images_close(out["bias"], node["outputs"]["bias_image"], rtol, 1e-2)
+    assert_images_close(node["outputs"]["output_image"], out["corrected"], rtol=rtol, atol=0)
+    assert_images_close(node["outputs"]["bias_image"], out["bias"], rtol=rtol, atol=0)
