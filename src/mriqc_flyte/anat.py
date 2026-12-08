@@ -56,6 +56,11 @@ async def conform(in_file: File) -> File:
 
 
 def project_tpms_impl(tpms, reference, inv_xfm, ants_float, cwd) -> list[str]:
+    """Resample the template's tissue maps into the subject's space (``tpms_std2t1w``).
+
+    One map at a time, with the inverse transform of the registration. Returns the paths of
+    the resampled maps, in the order of ``tpms``.
+    """
     from niworkflows.interfaces.fixes import FixHeaderApplyTransforms
 
     outputs = []
@@ -80,6 +85,7 @@ def project_tpms_impl(tpms, reference, inv_xfm, ants_float, cwd) -> list[str]:
 async def project_tpms(
     reference: File, inv_xfm: File, template_id: str, ants_float: bool
 ) -> list[File]:
+    """Resample the template's tissue maps (CSF, GM, WM) into the subject's space."""
     reference_path, inv_xfm_path = await localize(reference, inv_xfm)
     cwd = new_workdir(tempfile.gettempdir(), "tpms_std2t1w")
     tpms = [
