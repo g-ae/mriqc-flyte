@@ -25,8 +25,8 @@
 import tempfile
 from pathlib import Path
 
-import templateflow.api
 from flyte.io import File
+from templateflow.api import get as get_template
 
 from mriqc_flyte._helpers import localize, new_workdir, run_interface, upload
 from mriqc_flyte.env import anat_env
@@ -82,17 +82,12 @@ async def project_tpms(
 ) -> list[File]:
     reference_path, inv_xfm_path = await localize(reference, inv_xfm)
     cwd = new_workdir(tempfile.gettempdir(), "tpms_std2t1w")
-    # fmt: off
     tpms = [
         str(p)
-        for p in templateflow.api.get(
-            template_id,
-            suffix="probseg",
-            resolution=1,
-            label=["CSF", "GM", "WM"]
+        for p in get_template(
+            template_id, suffix="probseg", resolution=1, label=["CSF", "GM", "WM"]
         )
     ]
-    # fmt: on
 
     # tpms is a list[str] with a path. the only thing that changes in that path is the label,
     # sort the list to have the labels in alphabetical order
