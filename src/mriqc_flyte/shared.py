@@ -149,9 +149,9 @@ async def synthstrip(in_file: File, model: str, nthreads: int) -> File:
 async def skullstrip(in_file: File, model: str, nthreads: int) -> SkullStrip:
     """Chain the skull-stripping steps (MRIQC's ``synthstrip_wf``).
 
-    `clip_intesity` > `n4_pre` > `synthstrip`,
-
-    `n4_pre` + `synthstrip` > `n4_post`
+    The clipped image goes to both N4 runs: ``n4_pre`` corrects it for SynthStrip, and
+    ``n4_post`` corrects it again, weighted by SynthStrip's mask. MRIQC's ``final_masked``
+    (the corrected image times the mask) is not ported: no workflow reads its output.
     """
     clipped = await clip_intensity(in_file=in_file)
     pre = await n4_pre(in_file=clipped, nthreads=nthreads)
