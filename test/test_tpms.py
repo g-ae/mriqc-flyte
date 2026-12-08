@@ -22,31 +22,43 @@
 #
 """Tests for MapNode tpms_std2t1w"""
 
-import flyte
 import pytest
-from flyte.io import File
+import templateflow
 
-from mriqc_flyte.anat import project_tpms
+from mriqc_flyte._helpers import new_workdir
+from mriqc_flyte.anat import project_tpms_impl
 from mriqc_flyte.testing import TOLERANCES, assert_images_close, baseline_node
 
 
 @pytest.mark.binaries
 @pytest.mark.baseline
-def test_project_tpms_task():
+def test_project_tpms_task(tmp_path):
     node = baseline_node("run-1", "SpatialNormalization", "tpms_std2t1w")
 
-    outputs = flyte.run(
-        project_tpms,
-        reference=File.from_local_sync(node["inputs"][0]["reference_image"]),
-        inv_xfm=File.from_local_sync(node["inputs"][0]["transforms"][0]),
-        template_id="MNI152NLin2009cAsym",
+    tpms = [
+        str(p)
+        for p in templateflow.api.get(
+            "MNI152NLin2009cAsym",
+            suffix="probseg",
+            resolution=1,
+            label=["CSF", "GM", "WM"],
+        )
+    ]
+
+    cwd = new_workdir(tmp_path, "project_tpms")
+
+    outputs = project_tpms_impl(
+        tpms=tpms,
+        reference=node["inputs"][0]["reference_image"],
+        inv_xfm=node["inputs"][0]["transforms"][0],
         ants_float=False,
-    ).outputs()[0]
+        cwd=cwd,
+    )
 
     for i in range(len(outputs)):
         assert_images_close(
             node["outputs"]["output_image"][i],
-            outputs[i].path,
+            outputs[i],
             rtol=TOLERANCES["project_tpms"]["rtol"],
             atol=0,
         )
