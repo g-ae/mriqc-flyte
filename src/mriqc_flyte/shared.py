@@ -26,6 +26,7 @@ import tempfile
 from pathlib import Path
 
 from flyte.io import File
+from nipype.interfaces.ants import N4BiasFieldCorrection
 
 from mriqc_flyte._helpers import localize, new_workdir, run_interface, upload
 from mriqc_flyte.env import anat_env
@@ -51,4 +52,34 @@ async def clip_intensity(in_file: File) -> File:
     (in_path,) = await localize(in_file)
     cwd = new_workdir(tempfile.gettempdir(), "clip_intensity")
     out_path = clip_intensity_impl(in_path, cwd)
+    return await upload(out_path)
+
+
+def n4_pre_impl(in_file: str, nthreads: int, cwd: str | Path) -> str:
+    """Run the first N4 bias-field correction (MRIQC's ``pre_n4`` node).
+
+    The input is the clipped image from ``clip_intensity``, and the result only feeds
+    SynthStrip. Returns the path of the corrected image. With ``nthreads=1``, as in the
+    baseline, the result should be MRIQC's; more threads can change the last digits, since
+    the order of the sums changes.
+    """
+    outputs = run_interface(
+        N4BiasFieldCorrection(
+            dimension=3,
+            num_threads=nthreads,
+            rescale_intensities=True,
+            copy_header=True,
+        ),
+        cwd,
+        input_image=in_file,
+    )
+    return outputs["output_image"]
+
+
+@anat_env.task
+async def n4_pre(in_file: File, nthreads: int) -> File:
+    """Correct the bias field of the clipped image, before SynthStrip."""
+    (in_path,) = await localize(in_file)
+    cwd = new_workdir(tempfile.gettempdir(), "pre_n4")
+    out_path = n4_pre_impl(in_path, nthreads, cwd)
     return await upload(out_path)
