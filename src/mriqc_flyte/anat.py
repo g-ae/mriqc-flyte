@@ -108,9 +108,13 @@ async def register(
     return reg
 
 
-def head_mask_impl(in_file, brainmask, wm_tpm, seed, cwd) -> dict:
-    """
-    Computes a head mask as in [Mortamet2009]_.
+def head_mask_impl(in_file, brainmask, wm_tpm, seed, cwd) -> dict[str, str]:
+    """Compute the head mask and the denoised image (MRIQC's ``HeadMaskWorkflow``).
+
+    ``_enhance`` replaces the brightest voxels with noise seeded by ``seed``, the gradient of
+    the enhanced image is thresholded into the head mask, and the denoised image is the
+    enhanced image within the brain mask. Returns their paths as ``head_mask`` and
+    ``denoised``.
     """
     from mriqc.workflows.anatomical.base import (
         _enhance,
@@ -154,6 +158,8 @@ def head_mask_impl(in_file, brainmask, wm_tpm, seed, cwd) -> dict:
 
 @anat_env.task
 async def head_mask(corrected: File, mask: File, tpms: list[File], seed: int | None) -> HeadMask:
+    """Compute the head mask and the denoised image that Atropos segments."""
+    # The WM map by position (CSF, GM, WM): MRIQC finds it by name, which Flyte may change
     corrected, mask, tpm = await localize(corrected, mask, tpms[2])
     cwd = new_workdir(tempfile.gettempdir(), "head_mask")
 
