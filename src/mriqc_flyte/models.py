@@ -119,3 +119,13 @@ class HeadMask:
     """The mask of the whole head, scalp included."""
     denoised: File
     """The enhanced image within the brain mask, which Atropos segments."""
+
+
+@dataclass(frozen=True)
+class Normalization:
+    """The outputs of the SpatialNormalization workflow (``spatial_normalization``)"""
+
+    xfm: Registration
+    """The outputs of the registration to the template (``register``)"""
+    tpms: list[File]
+    """Tissue probability maps (``project_tpms``)"""

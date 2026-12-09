@@ -29,6 +29,8 @@ import os
 import flyte
 import pytest
 
+from mriqc_flyte.settings import AnatSettings
+
 
 @pytest.fixture(scope="session", autouse=True)
 def flyte_init():
@@ -66,3 +68,8 @@ def pytest_collection_modifyitems(items):
         for item in items:
             if item.get_closest_marker("binaries"):
                 item.add_marker(skip_binaries)
+
+
+@pytest.fixture(scope="session", autouse=True)
+def baseline_settings():
+    return AnatSettings(synthstrip_model="/opt/freesurfer/models/synthstrip.1.pt", random_seed=42)
