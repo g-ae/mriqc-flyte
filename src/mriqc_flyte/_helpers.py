@@ -25,6 +25,7 @@
 import asyncio
 import os
 import tempfile
+from contextlib import contextmanager
 from pathlib import Path
 
 from flyte.io import File
@@ -49,7 +50,7 @@ def mriqc_loggers() -> None:
             setattr(config.loggers, name, nipype_logging.getLogger(f"nipype.{name}"))
 
 
-def run_interface(interface, cwd, **inputs) -> dict:
+def run_interface(interface, cwd, environ: dict[str, str] | None = None, **inputs) -> dict:
     """Run a nipype interface in the folder ``cwd`` and return its defined outputs.
 
     Only pass defined values to the interface. ``None`` values are ignored.
@@ -72,7 +73,14 @@ def run_interface(interface, cwd, **inputs) -> dict:
 
     interface.resource_monitor = False
 
-    result = interface.run(cwd=str(cwd))
+    environ = dict(environ or {})
+
+    print(interface.inputs.copyable_trait_names())
+
+    # if environ and "environ" in interface.inputs.copyable_trait_names():
+
+    with set_environ(**environ):
+        result = interface.run(cwd=str(cwd))
 
     outputs = {}
     for name, value in result.outputs.get().items():
@@ -141,3 +149,30 @@ async def upload_list(paths: list[str | Path]) -> list[File]:
     ```
     """
     return list(await asyncio.gather(*(upload(f) for f in paths)))
+
+
+@contextmanager
+def set_environ(**values):
+    """Set environment variables inside a ``with`` block, then restore them.
+
+    The ``values`` keys are first checked if they are already set in ``os.environ``.
+    ``None`` means the value must not be changed from ``os.environ``
+
+    ``os.environ`` belongs to the whole process, so running on multiple threads
+    gets you a race condition.
+    """
+    saved = {name: os.environ.get(name) for name in values}  # None: it was not set
+
+    try:
+        # set env
+        for k, v in values.items():
+            if v is not None:
+                os.environ[k] = v
+        yield  # the body of the with block runs here
+    finally:  # even when the body raises
+        # clear environment variables
+        for k, v in saved.items():
+            if v is not None:
+                os.environ[k] = v
+            else:
+                os.environ.pop(k)

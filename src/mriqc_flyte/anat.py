@@ -108,7 +108,15 @@ async def project_tpms(
 
 
 def register_impl(
-    moving, moving_mask, modality, template_id, flavor, nthreads, ants_float, cwd
+    moving,
+    moving_mask,
+    modality,
+    template_id,
+    flavor,
+    nthreads,
+    ants_float,
+    seed: int | None,
+    cwd,
 ) -> dict[str, str]:
     """Register the bias-corrected image to the template (MRIQC's ``SpatialNormalization``).
 
@@ -127,6 +135,7 @@ def register_impl(
         num_threads=nthreads,
         float=ants_float,
         template=template_id,
+        environ=None if seed is None else {"ANTS_RANDOM_SEED": str(seed)},
     )
     return {
         "fwd_xfm": outputs["composite_transform"],
@@ -144,12 +153,21 @@ async def register(
     flavor: str,
     nthreads: int,
     ants_float: bool,
+    seed: int | None,
 ) -> Registration:
     """Register the bias-corrected image to the template."""
     moving, moving_mask = await localize(moving, moving_mask)
     cwd = new_workdir(tempfile.gettempdir(), "mni_registration")
     out = register_impl(
-        moving, moving_mask, modality, template_id, flavor, nthreads, ants_float, cwd
+        moving,
+        moving_mask,
+        modality,
+        template_id,
+        flavor,
+        nthreads,
+        ants_float,
+        seed,
+        cwd,
     )
     reg = Registration(
         fwd_xfm=await upload(out["fwd_xfm"]),
