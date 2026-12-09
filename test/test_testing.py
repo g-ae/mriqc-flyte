@@ -170,7 +170,7 @@ def test_assert_iqms_equal_int_as_float(tmp_path):
 
 
 def write_affine(path, matrix):
-    """Write ``matrix`` as an ITK text transform (in single precision: about 1e-7)."""
+    """Write ``matrix`` as an ITK text transform (6 significant digits: about 1e-6)."""
     from nitransforms.linear import Affine
 
     Affine(matrix).to_filename(str(path), fmt="itk")

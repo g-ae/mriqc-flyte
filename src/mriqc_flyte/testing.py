@@ -234,8 +234,12 @@ def assert_iqm_files_equal(expected_iqms, expected_sidecar, iqms, sidecar) -> No
 def compare_affines(a, b, reference) -> tuple[float, float]:
     """Compare two ITK affine transforms: how far apart they put the corners of an image.
 
-    This function nexpects reference to be a NIfTI image path, representing the image who
-    will receive the ``a`` and ``b`` transforms.
+    Returns the largest distance (mm) between where ``a`` and ``b`` put the corners of
+    ``reference``, and the angle (degrees) of the rotation between them. A transform from the
+    registration maps template points to subject points, so ``reference`` is the template's
+    image (the node's ``reference_image``). The angle comes from the polar decomposition of
+    ``A @ inv(B)``: its 3x3 part is a rotation times a stretch, and read from the trace
+    directly, a 0.4% difference in scale would show as a 3-degree rotation.
     """
     from nitransforms.linear import Affine
 
