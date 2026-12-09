@@ -26,6 +26,7 @@ import os
 
 import pytest
 
+from mriqc_flyte import anat
 from mriqc_flyte._helpers import new_workdir
 from mriqc_flyte.anat import register_impl
 from mriqc_flyte.testing import baseline_node
@@ -49,3 +50,22 @@ def test_register(tmp_path):
     assert os.path.exists(outputs["fwd_xfm"])
     assert os.path.exists(outputs["inv_xfm"])
     assert os.path.exists(outputs["report"])
+
+
+def test_register_passes_the_template(tmp_path, monkeypatch):
+    """The baseline used the default template, so only a stand-in can see this one."""
+    seen = {}
+
+    # The template may go to the constructor or to run_interface: look in both
+    def run_interface(interface, cwd, **inputs):
+        seen["template"] = inputs.get("template", interface.inputs.template)
+        return {
+            "composite_transform": "",
+            "inverse_composite_transform": "",
+            "out_report": "",
+        }
+
+    monkeypatch.setattr(anat, "run_interface", run_interface)
+    monkeypatch.setattr(anat, "get_template", lambda *args, **kwargs: "mask.nii.gz")
+    register_impl("t1w", "mask", "T1w", "MNI152NLin6Asym", "fast", 1, False, tmp_path)
+    assert seen["template"] == "MNI152NLin6Asym"
