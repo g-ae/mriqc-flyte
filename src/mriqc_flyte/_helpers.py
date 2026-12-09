@@ -75,9 +75,9 @@ def run_interface(interface, cwd, environ: dict[str, str] | None = None, **input
 
     environ = dict(environ or {})
 
-    print(interface.inputs.copyable_trait_names())
-
-    # if environ and "environ" in interface.inputs.copyable_trait_names():
+    if environ and "environ" in interface.inputs.copyable_trait_names():
+        interface.inputs.environ = interface.inputs.environ | environ
+        environ.clear()
 
     with set_environ(**environ):
         result = interface.run(cwd=str(cwd))
