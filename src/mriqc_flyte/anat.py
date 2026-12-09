@@ -31,7 +31,7 @@ from templateflow.api import get as get_template
 
 from mriqc_flyte._helpers import localize, new_workdir, run_interface, upload
 from mriqc_flyte.env import anat_env
-from mriqc_flyte.models import Registration
+from mriqc_flyte.models import HeadMask, Registration
 
 
 def conform_impl(in_file: str, cwd: str | Path) -> str:
@@ -106,3 +106,59 @@ async def register(
         report=await upload(out["report"]),
     )
     return reg
+
+
+def head_mask_impl(in_file, brainmask, wm_tpm, seed, cwd) -> dict:
+    """
+    Computes a head mask as in [Mortamet2009]_.
+    """
+    from mriqc.workflows.anatomical.base import (
+        _enhance,
+        gradient_threshold,
+        image_gradient,
+    )
+    from niworkflows.interfaces.nibabel import ApplyMask
+
+    # path/to/filename.nii.gz -> filename
+    in_file_name = str(in_file).split("/")[-1].split(".")[0]
+    cwd = Path(cwd)
+
+    # Enhance
+    enhance_out_file = cwd / f"{in_file_name}_enhanced.nii.gz"
+    _enhance(in_file=in_file, wm_tpm=wm_tpm, out_file=str(enhance_out_file), seed=seed)
+
+    # Grad
+    gradient_out_file = cwd / f"{in_file_name}_enhanced_grad.nii.gz"
+    image_gradient(in_file=enhance_out_file, brainmask=brainmask, out_file=str(gradient_out_file))
+
+    # GradientThreshold
+    grad_thresh_out_file = cwd / f"{in_file_name}_enhanced_grad_gradmask.nii.gz"
+    gradient_threshold(
+        in_file=gradient_out_file,
+        brainmask=brainmask,
+        out_file=str(grad_thresh_out_file),
+    )
+
+    applied_mask = run_interface(
+        ApplyMask(),
+        cwd,
+        in_file=enhance_out_file,
+        in_mask=brainmask,
+    )
+
+    return {
+        "head_mask": str(grad_thresh_out_file),
+        "denoised": applied_mask["out_file"],
+    }
+
+
+@anat_env.task
+async def head_mask(corrected: File, mask: File, tpms: list[File], seed: int | None) -> HeadMask:
+    corrected, mask, tpm = await localize(corrected, mask, tpms[2])
+    cwd = new_workdir(tempfile.gettempdir(), "head_mask")
+
+    out = head_mask_impl(in_file=corrected, brainmask=mask, wm_tpm=tpm, seed=seed, cwd=cwd)
+
+    return HeadMask(
+        head_mask=await upload(out["head_mask"]), denoised=await upload(out["denoised"])
+    )
