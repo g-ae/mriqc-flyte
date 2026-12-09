@@ -31,7 +31,7 @@ from templateflow.api import get as get_template
 
 from mriqc_flyte._helpers import localize, new_workdir, run_interface, upload
 from mriqc_flyte.env import anat_env
-from mriqc_flyte.models import Registration
+from mriqc_flyte.models import HeadMask, Registration
 
 
 def conform_impl(in_file: str, cwd: str | Path) -> str:
@@ -55,6 +55,56 @@ async def conform(in_file: File) -> File:
     cwd = new_workdir(tempfile.gettempdir(), "conform")
     out_path = conform_impl(in_path, cwd)
     return await upload(out_path)
+
+
+def project_tpms_impl(tpms, reference, inv_xfm, ants_float, cwd) -> list[str]:
+    """Resample the template's tissue maps into the subject's space (``tpms_std2t1w``).
+
+    One map at a time, with the inverse transform of the registration. Returns the paths of
+    the resampled maps, in the order of ``tpms``.
+    """
+    from niworkflows.interfaces.fixes import FixHeaderApplyTransforms
+
+    outputs = []
+
+    for tpm in tpms:
+        out = run_interface(
+            FixHeaderApplyTransforms(
+                dimension=3, default_value=0, interpolation="Gaussian", float=ants_float
+            ),
+            cwd=cwd,
+            input_image=tpm,
+            reference_image=reference,
+            transforms=[inv_xfm],
+        )
+
+        outputs.append(out["output_image"])
+
+    return outputs
+
+
+@anat_env.task
+async def project_tpms(
+    reference: File, inv_xfm: File, template_id: str, ants_float: bool
+) -> list[File]:
+    """Resample the template's tissue maps (CSF, GM, WM) into the subject's space."""
+    reference_path, inv_xfm_path = await localize(reference, inv_xfm)
+    cwd = new_workdir(tempfile.gettempdir(), "tpms_std2t1w")
+    tpms = [
+        str(p)
+        for p in get_template(
+            template_id, suffix="probseg", resolution=1, label=["CSF", "GM", "WM"]
+        )
+    ]
+
+    # tpms is a list[str] with a path. the only thing that changes in that path is the label,
+    # Later steps pick the maps by position: check TemplateFlow's order, as MRIQC relies on it
+    for tpm, label in zip(tpms, ["CSF", "GM", "WM"], strict=True):
+        assert f"_label-{label}_" in Path(tpm).name, f"{tpm} is not the {label} map"
+
+    out = project_tpms_impl(tpms, reference_path, inv_xfm_path, ants_float, cwd)
+
+    return [await upload(s) for s in out]
 
 
 def register_impl(
@@ -106,3 +156,65 @@ async def register(
         report=await upload(out["report"]),
     )
     return reg
+
+
+def head_mask_impl(in_file, brainmask, wm_tpm, seed, cwd) -> dict[str, str]:
+    """Compute the head mask and the denoised image (MRIQC's ``HeadMaskWorkflow``).
+
+    ``_enhance`` replaces the brightest voxels with noise seeded by ``seed``, the gradient of
+    the enhanced image is thresholded into the head mask, and the denoised image is the
+    enhanced image within the brain mask. Returns their paths as ``head_mask`` and
+    ``denoised``.
+    """
+    from mriqc.workflows.anatomical.base import (
+        _enhance,
+        gradient_threshold,
+        image_gradient,
+    )
+    from niworkflows.interfaces.nibabel import ApplyMask
+
+    # path/to/filename.nii.gz -> filename
+    in_file_name = str(in_file).split("/")[-1].split(".")[0]
+    cwd = Path(cwd)
+
+    # Enhance
+    enhance_out_file = cwd / f"{in_file_name}_enhanced.nii.gz"
+    _enhance(in_file=in_file, wm_tpm=wm_tpm, out_file=str(enhance_out_file), seed=seed)
+
+    # Grad
+    gradient_out_file = cwd / f"{in_file_name}_enhanced_grad.nii.gz"
+    image_gradient(in_file=enhance_out_file, brainmask=brainmask, out_file=str(gradient_out_file))
+
+    # GradientThreshold
+    grad_thresh_out_file = cwd / f"{in_file_name}_enhanced_grad_gradmask.nii.gz"
+    gradient_threshold(
+        in_file=gradient_out_file,
+        brainmask=brainmask,
+        out_file=str(grad_thresh_out_file),
+    )
+
+    applied_mask = run_interface(
+        ApplyMask(),
+        cwd,
+        in_file=enhance_out_file,
+        in_mask=brainmask,
+    )
+
+    return {
+        "head_mask": str(grad_thresh_out_file),
+        "denoised": applied_mask["out_file"],
+    }
+
+
+@anat_env.task
+async def head_mask(corrected: File, mask: File, tpms: list[File], seed: int | None) -> HeadMask:
+    """Compute the head mask and the denoised image that Atropos segments."""
+    # The WM map by position (CSF, GM, WM): MRIQC finds it by name, which Flyte may change
+    corrected, mask, tpm = await localize(corrected, mask, tpms[2])
+    cwd = new_workdir(tempfile.gettempdir(), "head_mask")
+
+    out = head_mask_impl(in_file=corrected, brainmask=mask, wm_tpm=tpm, seed=seed, cwd=cwd)
+
+    return HeadMask(
+        head_mask=await upload(out["head_mask"]), denoised=await upload(out["denoised"])
+    )

@@ -109,3 +109,13 @@ class Registration:
     """Its inverse, from the template to the subject."""
     report: File
     """The report of the registration (an SVG)."""
+
+
+@dataclass(frozen=True)
+class HeadMask:
+    """The outputs of the HeadMask workflow (``head_mask``)"""
+
+    head_mask: File
+    """The mask of the whole head, scalp included."""
+    denoised: File
+    """The enhanced image within the brain mask, which Atropos segments."""
