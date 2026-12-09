@@ -25,6 +25,7 @@
 import asyncio
 import os
 import tempfile
+from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -152,7 +153,7 @@ async def upload_list(paths: list[str | Path]) -> list[File]:
 
 
 @contextmanager
-def set_environ(**values):
+def set_environ(**values: str | None) -> Iterator[None]:
     """Set environment variables inside a ``with`` block, then restore them.
 
     The ``values`` keys are first checked if they are already set in ``os.environ``.
