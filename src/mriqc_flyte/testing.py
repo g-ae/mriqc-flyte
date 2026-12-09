@@ -32,6 +32,7 @@ import pandas as pd
 from nipype.interfaces.base.support import Bunch
 from nipype.interfaces.base.traits_extension import isdefined
 from nipype.utils.filemanip import loadpkl
+from scipy.linalg import polar
 
 
 def _load(img):
@@ -53,6 +54,9 @@ TOLERANCES = {
     # SynthStrip is a neural network: the baseline runs give the same mask, but another PyTorch
     # or CPU can flip a few voxels at the edge of the brain. Expect 1.0 in the dev container.
     "synthstrip": {"dice": 0.999},
+    # Seeded, on one thread, the registration gives the baseline's transform, so the margin is
+    # for rounding in another build
+    "registration": {"displacement_mm": 1e-6, "rotation_deg": 1e-6},
     # HeadMask workflow is deterministic (numpy and scipy only, seeded)
     # Exact match expected in dev container
     "head_mask": {"rtol": 0.0, "dice": 1.0},
@@ -231,3 +235,40 @@ def assert_iqm_files_equal(expected_iqms, expected_sidecar, iqms, sidecar) -> No
     expected_sidecar = Path(expected_sidecar).read_bytes()
 
     assert sidecar == expected_sidecar, f"different sidecars:\n{sidecar}\n{expected_sidecar}"
+
+
+def compare_affines(a, b, reference) -> tuple[float, float]:
+    """Compare two ITK affine transforms: how far apart they put the corners of an image.
+
+    Returns the largest distance (mm) between where ``a`` and ``b`` put the corners of
+    ``reference``, and the angle (degrees) of the rotation between them. A transform from the
+    registration maps template points to subject points, so ``reference`` is the template's
+    image (the node's ``reference_image``). The angle comes from the polar decomposition of
+    ``A @ inv(B)``: its 3x3 part is a rotation times a stretch, and read from the trace
+    directly, a 0.4% difference in scale would show as a 3-degree rotation.
+    """
+    from nitransforms.linear import Affine
+
+    mat_a = Affine.from_filename(a, fmt="itk").matrix
+    mat_b = Affine.from_filename(b, fmt="itk").matrix
+
+    img = nb.load(reference)
+    nx, ny, nz = img.shape[:3]
+    # The eight corners as voxel indices, with a 1 appended, then in mm
+    corners = np.array(
+        [[i, j, k, 1] for i in (0, nx - 1) for j in (0, ny - 1) for k in (0, nz - 1)]
+    )
+    corners_mm = corners @ img.affine.T
+
+    # The largest distance between where mat_a and where mat_b put a corner
+    transfo_a = corners_mm @ mat_a.T
+    transfo_b = corners_mm @ mat_b.T
+
+    displacement = np.max(
+        [np.linalg.norm(ta - tb) for (ta, tb) in zip(transfo_a, transfo_b, strict=False)]
+    )
+
+    # A @ inv(B) is a rotation times a stretch: keep the rotation
+    rotation, _ = polar((mat_a @ np.linalg.inv(mat_b))[:3, :3])
+    angle = np.degrees(np.acos(np.clip((np.linalg.trace(rotation) - 1) / 2, -1, 1)))
+    return float(displacement), float(angle)

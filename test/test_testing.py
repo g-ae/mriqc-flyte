@@ -22,6 +22,7 @@
 #
 """Tests for the functions in src/mriqc_flyte/testing.py"""
 
+import nibabel as nb
 import numpy as np
 import pandas as pd
 import pytest
@@ -30,6 +31,7 @@ from utils import save, save_json
 from mriqc_flyte.testing import (
     assert_images_close,
     assert_iqm_files_equal,
+    compare_affines,
     compare_iqms,
     dice,
     mean_dice,
@@ -165,3 +167,43 @@ def test_assert_iqms_equal_int_as_float(tmp_path):
 
     with pytest.raises(AssertionError, match="dtype"):
         assert_iqm_files_equal(expected, sidecar, iqms, sidecar)
+
+
+def write_affine(path, matrix):
+    """Write ``matrix`` as an ITK text transform (6 significant digits: about 1e-6)."""
+    from nitransforms.linear import Affine
+
+    Affine(matrix).to_filename(str(path), fmt="itk")
+    return str(path)
+
+
+def test_compare_affines_shift(tmp_path):
+    ref = tmp_path / "ref.nii.gz"  # a 10-voxel cube of 1 mm voxels
+    nb.Nifti1Image(np.zeros((10, 10, 10)), np.eye(4)).to_filename(ref)
+    identity = write_affine(tmp_path / "identity.tfm", np.eye(4))
+    shift = np.eye(4)
+    shift[0, 3] = 1.0  # 1 mm along x
+    shifted = write_affine(tmp_path / "shift.tfm", shift)
+    displacement, angle = compare_affines(identity, shifted, ref)
+    assert displacement == pytest.approx(1, rel=1e-6)
+    assert angle == pytest.approx(0, abs=1e-6)
+
+
+def test_compare_affines_same_rotation_scaling(tmp_path):
+    ref = tmp_path / "ref.nii.gz"  # the same cube
+    nb.Nifti1Image(np.zeros((10, 10, 10)), np.eye(4)).to_filename(ref)
+    identity = write_affine(tmp_path / "identity.tfm", np.eye(4))
+    assert compare_affines(identity, identity, ref) == (0.0, 0.0)
+
+    # 1 degree about z. The file keeps 6 significant digits, hence rel=1e-5
+    c, s = np.cos(np.radians(1)), np.sin(np.radians(1))
+    rotation = np.array([[c, -s, 0, 0], [s, c, 0, 0], [0, 0, 1, 0], [0, 0, 0, 1]])
+    _, angle = compare_affines(identity, write_affine(tmp_path / "rot.tfm", rotation), ref)
+    assert angle == pytest.approx(1, rel=1e-5)
+
+    # Shrinking by 1% moves the far corner (9, 9, 9) by 1% of its distance, and is no rotation.
+    # Read from the trace without the polar decomposition, it would be about 10 degrees.
+    scaled = write_affine(tmp_path / "scaled.tfm", np.diag([0.99, 0.99, 0.99, 1]))
+    displacement, angle = compare_affines(identity, scaled, ref)
+    assert displacement == pytest.approx(0.01 * np.sqrt(3 * 81), rel=1e-5)
+    assert angle == pytest.approx(0, abs=1e-6)
