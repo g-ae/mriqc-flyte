@@ -83,6 +83,8 @@ def run_interface(interface, cwd, environ: dict[str, str] | None = None, **input
     with set_environ(**environ):
         result = interface.run(cwd=str(cwd))
 
+    if result.outputs is None:  # an interface without outputs, such as a bare CommandLine
+        return {}
     outputs = {}
     for name, value in result.outputs.get().items():
         if isdefined(value):

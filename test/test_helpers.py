@@ -30,7 +30,7 @@ from pathlib import Path
 import numpy as np
 from flyte.io import File
 from mriqc import config
-from nipype.interfaces.base import SimpleInterface, TraitedSpec, traits
+from nipype.interfaces.base import CommandLine, SimpleInterface, TraitedSpec, traits
 from niworkflows.interfaces.nibabel import ApplyMask
 from utils import save
 
@@ -155,4 +155,14 @@ def test_run_interface_environ_python(tmp_path, monkeypatch):
     monkeypatch.delenv("MRIQC_FLYTE_TEST", raising=False)
     outputs = run_interface(ReadEnviron(), tmp_path, environ={"MRIQC_FLYTE_TEST": "seen"})
     assert outputs.get("value") == "seen"
+    assert os.environ.get("MRIQC_FLYTE_TEST") is None
+
+
+def test_run_interface_environ_command(tmp_path, monkeypatch):
+    monkeypatch.delenv("MRIQC_FLYTE_TEST", raising=False)
+    cmd = CommandLine(command="sh", args="-c 'printenv MRIQC_FLYTE_TEST > seen.txt'")
+    run_interface(cmd, tmp_path, environ={"MRIQC_FLYTE_TEST": "seen"})
+    assert (tmp_path / "seen.txt").read_text() == "seen\n"
+    # The nipype way: in the command's own environment, never in the process's
+    assert cmd.inputs.environ == {"MRIQC_FLYTE_TEST": "seen"}
     assert os.environ.get("MRIQC_FLYTE_TEST") is None
