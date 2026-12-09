@@ -178,4 +178,4 @@ def set_environ(**values: str | None) -> Iterator[None]:
             if v is not None:
                 os.environ[k] = v
             else:
-                os.environ.pop(k)
+                os.environ.pop(k, None)
