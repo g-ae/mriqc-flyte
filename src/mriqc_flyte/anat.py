@@ -119,9 +119,9 @@ def register_impl(
     cwd,
 ) -> dict[str, str]:
     """Register the bias-corrected image to the template (MRIQC's ``SpatialNormalization``).
-    
-        ``seed`` is ANTs' own seed (``AnatSettings.ants_seed``, derived from the random seed), passed
-    as ``ANTS_RANDOM_SEED``. With one thread, the transform then equals MRIQC's for the same
+
+        ``seed`` is ANTs' own seed (``AnatSettings.ants_seed``, derived from the random seed),
+    passed as ``ANTS_RANDOM_SEED``. With one thread, the transform then equals MRIQC's for the same
     random seed; with ``None``, it changes from run to run.
 
     Returns the paths of the composite transform from the subject to the template, of its
