@@ -46,7 +46,6 @@ def test_register(tmp_path):
         flavor=inputs["flavor"],
         nthreads=inputs["num_threads"],
         ants_float=inputs["float"],
-        seed=42,
         cwd=cwd,
     )
     assert os.path.exists(outputs["fwd_xfm"])
@@ -106,6 +105,6 @@ def test_register_seeded(tmp_path):
         out["fwd_xfm"],
         node["outputs"]["reference_image"],
     )
-    assert displacement == pytest.approx(0, rel=TOLERANCES["registration"]["displacement_mm"])
+    assert displacement == pytest.approx(0, abs=TOLERANCES["registration"]["displacement_mm"])
     assert angle == pytest.approx(0, abs=TOLERANCES["registration"]["rotation_deg"])
     assert os.environ.get("ANTS_RANDOM_SEED") is None

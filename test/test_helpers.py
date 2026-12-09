@@ -135,6 +135,11 @@ def test_set_environ(monkeypatch):
         assert os.environ["KEPT"] == "during"
     assert os.environ.get("KEPT") == "before"
     assert os.environ.get("ADDED") is None
+    # None leaves a variable as it is, whether it was set or not
+    with set_environ(KEPT=None, ADDED=None):
+        assert os.environ["KEPT"] == "before"
+        assert "ADDED" not in os.environ
+    assert os.environ["KEPT"] == "before"
 
 
 class _ReadEnvironOutputSpec(TraitedSpec):
