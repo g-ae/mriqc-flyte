@@ -54,7 +54,9 @@ def mriqc_loggers() -> None:
 def run_interface(interface, cwd, environ: dict[str, str] | None = None, **inputs) -> dict:
     """Run a nipype interface in the folder ``cwd`` and return its defined outputs.
 
-    Only pass defined values to the interface. ``None`` values are ignored.
+    Only pass defined values to the interface. ``None`` values are ignored. ``environ`` sets
+    environment variables for the run, for programs that read a setting only from there
+    (``ANTS_RANDOM_SEED``).
 
     The resource monitor is off for every run: if nipype's config turns it on, each run
     starts a thread that polls the process. Observability in Flyte is implemented differently
