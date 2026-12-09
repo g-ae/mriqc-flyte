@@ -63,6 +63,9 @@ TOLERANCES = {
     # Resampling Tissue probability maps (TPMs) is deterministic.
     # For the same inputs, we'll get the same result.
     "project_tpms": {"rtol": 0.0},
+    # seeded, the labels and posteriors are the baseline's in the dev container
+    # the margin is for another ANTs build.
+    "atropos": {"rtol": 1e-6, "atol": 1e-6, "dice": 0.999},
 }
 
 

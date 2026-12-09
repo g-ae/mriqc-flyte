@@ -119,3 +119,13 @@ class HeadMask:
     """The mask of the whole head, scalp included."""
     denoised: File
     """The enhanced image within the brain mask, which Atropos segments."""
+
+
+@dataclass(frozen=True)
+class Segmentation:
+    """The outputs of the tissue segmentation workflow (``segment_tissues``)"""
+
+    segm: File
+    """Result of workflow: segmented file"""
+    pvms: list[File]
+    """Partial volume maps"""

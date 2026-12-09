@@ -22,6 +22,7 @@
 #
 """sMRI tasks and the anat_qc parent task"""
 
+import shutil
 import tempfile
 from pathlib import Path
 
@@ -29,9 +30,15 @@ from flyte.io import File
 from niworkflows.interfaces.reportlets.registration import SpatialNormalizationRPT
 from templateflow.api import get as get_template
 
-from mriqc_flyte._helpers import localize, new_workdir, run_interface, upload
+from mriqc_flyte._helpers import (
+    localize,
+    new_workdir,
+    run_interface,
+    upload,
+    upload_list,
+)
 from mriqc_flyte.env import anat_env
-from mriqc_flyte.models import HeadMask, Registration
+from mriqc_flyte.models import HeadMask, Registration, Segmentation
 
 
 def conform_impl(in_file: str, cwd: str | Path) -> str:
@@ -240,4 +247,62 @@ async def head_mask(corrected: File, mask: File, tpms: list[File], seed: int | N
 
     return HeadMask(
         head_mask=await upload(out["head_mask"]), denoised=await upload(out["denoised"])
+    )
+
+
+def segment_tissues_impl(in_file, mask, tpms, nthreads, seeded: bool, cwd) -> dict:
+    """
+    Setup a workflow for brain tissue segmentation.
+    """
+    from nipype.interfaces.ants import Atropos
+
+    # copy maps to priors_%02d.nii.gz in cwd
+    for i in range(len(tpms)):
+        # expecting tpm extension to be .nii.gz
+        shutil.copyfile(tpms[i], Path(cwd) / f"priors_{(i + 1):02d}.nii.gz")
+
+    output = run_interface(
+        Atropos(
+            initialization="PriorProbabilityImages",
+            number_of_tissue_classes=3,
+            prior_weighting=0.1,
+            mrf_radius=[1, 1, 1],
+            mrf_smoothing_factor=0.01,
+            save_posteriors=True,
+            out_classified_image_name="segment.nii.gz",
+            output_posteriors_name_template="segment_%02d.nii.gz",
+            num_threads=nthreads,
+        ),
+        cwd=cwd,
+        intensity_images=in_file,
+        mask_image=mask,
+        prior_image=f"{cwd}/priors_%02d.nii.gz",
+        use_random_seed=not seeded,
+    )
+
+    return {"segm": output["classified_image"], "pvms": output["posteriors"]}
+
+
+@anat_env.task
+async def segment_tissues(
+    denoised: File, mask: File, tpms: list[File], nthreads: int, seeded: bool
+) -> Segmentation:
+    """
+    Setup a workflow for brain tissue segmentation.
+    """
+    denoised, mask, tpms = await localize(denoised, mask, tpms)
+    cwd = new_workdir(tempfile.gettempdir(), "segment_tissues")
+
+    out = segment_tissues_impl(
+        in_file=denoised,
+        mask=mask,
+        tpms=tpms,
+        nthreads=nthreads,
+        seeded=seeded,
+        cwd=cwd,
+    )
+
+    return Segmentation(
+        segm=await upload(out["segm"]),
+        pvms=await upload_list(out["pvms"]),
     )
