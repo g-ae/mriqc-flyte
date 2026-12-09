@@ -63,6 +63,9 @@ TOLERANCES = {
     # Resampling Tissue probability maps (TPMs) is deterministic.
     # For the same inputs, we'll get the same result.
     "project_tpms": {"rtol": 0.0},
+    # AirMask workflow is deterministic (numpy and scipy only, seeded)
+    # Exact match expected in dev container
+    "air_masks": {"dice": 1.0},
 }
 
 
