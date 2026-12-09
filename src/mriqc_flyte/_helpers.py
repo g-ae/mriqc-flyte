@@ -158,11 +158,8 @@ async def upload_list(paths: list[str | Path]) -> list[File]:
 def set_environ(**values: str | None) -> Iterator[None]:
     """Set environment variables inside a ``with`` block, then restore them.
 
-    The ``values`` keys are first checked if they are already set in ``os.environ``.
-    ``None`` means the value must not be changed from ``os.environ``
-
-    ``os.environ`` belongs to the whole process, so running on multiple threads
-    gets you a race condition.
+    A ``None`` value leaves that variable as it is. ``os.environ`` belongs to the whole
+    process, so the threads rule of :func:`run_interface` applies here too.
     """
     saved = {name: os.environ.get(name) for name in values}  # None: it was not set
 

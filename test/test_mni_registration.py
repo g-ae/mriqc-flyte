@@ -100,7 +100,7 @@ def test_register_seeded(tmp_path):
         ants_float=inputs["float"],
         seed=seed,
         cwd=cwd,
-    )  # the arguments of A-07's test
+    )
     displacement, angle = compare_affines(
         node["outputs"]["composite_transform"],
         out["fwd_xfm"],
