@@ -54,6 +54,10 @@ TOLERANCES = {
     # SynthStrip is a neural network: the baseline runs give the same mask, but another PyTorch
     # or CPU can flip a few voxels at the edge of the brain. Expect 1.0 in the dev container.
     "synthstrip": {"dice": 0.999},
+    # Seeded, on one thread, the registration gives the baseline's transform,
+    # so the margin is for rounding in another build.
+    # This one tolerance is the same for ``mm`` (displacement) and ``degrees`` (angle).
+    "registration": {"mm_degrees": 1e-6},
 }
 
 

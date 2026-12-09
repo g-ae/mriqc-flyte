@@ -29,6 +29,7 @@ import pytest
 from utils import save, save_json
 
 from mriqc_flyte.testing import (
+    TOLERANCES,
     assert_images_close,
     assert_iqm_files_equal,
     compare_affines,
@@ -185,5 +186,9 @@ def test_compare_affines_shift(tmp_path):
     shift[0, 3] = 1.0  # 1 mm along x
     shifted = write_affine(tmp_path / "shift.tfm", shift)
     displacement, angle = compare_affines(identity, shifted, ref)
-    assert displacement == pytest.approx(1, rel=1e-6), "displacement does not match"
-    assert angle == pytest.approx(0, abs=1e-6), "angle does not match"
+    assert displacement == pytest.approx(1, rel=TOLERANCES["registration"]["mm_degrees"]), (
+        "displacement does not match"
+    )
+    assert angle == pytest.approx(0, abs=TOLERANCES["registration"]["mm_degrees"]), (
+        "angle does not match"
+    )
