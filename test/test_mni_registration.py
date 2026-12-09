@@ -46,6 +46,7 @@ def test_register(tmp_path):
         flavor=inputs["flavor"],
         nthreads=inputs["num_threads"],
         ants_float=inputs["float"],
+        seed=None,
         cwd=cwd,
     )
     assert os.path.exists(outputs["fwd_xfm"])
