@@ -246,6 +246,10 @@ async def head_mask(corrected: File, mask: File, tpms: list[File], seed: int | N
 def air_masks_impl(in_file, head_mask, fwd_xfm, cwd) -> dict:
     """
     Calculate air, artifacts and "hat" masks to evaluate noise in the background.
+
+    In MRIQC, ``synthstrip_wf``'s ``out_mask`` is connected to
+    ``AirMaskWorkflow.inputnode.in_mask``, but no node uses it,
+    so this port does not either.
     """
     from mriqc.interfaces import ArtifactMask, RotationMask
 
