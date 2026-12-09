@@ -57,6 +57,56 @@ async def conform(in_file: File) -> File:
     return await upload(out_path)
 
 
+def project_tpms_impl(tpms, reference, inv_xfm, ants_float, cwd) -> list[str]:
+    """Resample the template's tissue maps into the subject's space (``tpms_std2t1w``).
+
+    One map at a time, with the inverse transform of the registration. Returns the paths of
+    the resampled maps, in the order of ``tpms``.
+    """
+    from niworkflows.interfaces.fixes import FixHeaderApplyTransforms
+
+    outputs = []
+
+    for tpm in tpms:
+        out = run_interface(
+            FixHeaderApplyTransforms(
+                dimension=3, default_value=0, interpolation="Gaussian", float=ants_float
+            ),
+            cwd=cwd,
+            input_image=tpm,
+            reference_image=reference,
+            transforms=[inv_xfm],
+        )
+
+        outputs.append(out["output_image"])
+
+    return outputs
+
+
+@anat_env.task
+async def project_tpms(
+    reference: File, inv_xfm: File, template_id: str, ants_float: bool
+) -> list[File]:
+    """Resample the template's tissue maps (CSF, GM, WM) into the subject's space."""
+    reference_path, inv_xfm_path = await localize(reference, inv_xfm)
+    cwd = new_workdir(tempfile.gettempdir(), "tpms_std2t1w")
+    tpms = [
+        str(p)
+        for p in get_template(
+            template_id, suffix="probseg", resolution=1, label=["CSF", "GM", "WM"]
+        )
+    ]
+
+    # tpms is a list[str] with a path. the only thing that changes in that path is the label,
+    # Later steps pick the maps by position: check TemplateFlow's order, as MRIQC relies on it
+    for tpm, label in zip(tpms, ["CSF", "GM", "WM"], strict=True):
+        assert f"_label-{label}_" in Path(tpm).name, f"{tpm} is not the {label} map"
+
+    out = project_tpms_impl(tpms, reference_path, inv_xfm_path, ants_float, cwd)
+
+    return [await upload(s) for s in out]
+
+
 def register_impl(
     moving, moving_mask, modality, template_id, flavor, nthreads, ants_float, cwd
 ) -> dict[str, str]:

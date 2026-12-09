@@ -53,6 +53,9 @@ TOLERANCES = {
     # SynthStrip is a neural network: the baseline runs give the same mask, but another PyTorch
     # or CPU can flip a few voxels at the edge of the brain. Expect 1.0 in the dev container.
     "synthstrip": {"dice": 0.999},
+    # Resampling Tissue probability maps (TPMs) is deterministic.
+    # For the same inputs, we'll get the same result.
+    "project_tpms": {"rtol": 0.0},
 }
 
 
