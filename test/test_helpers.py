@@ -23,12 +23,14 @@
 """Tests for the helper functions."""
 
 import asyncio
+import os
 from os import listdir
 from pathlib import Path
 
 import numpy as np
 from flyte.io import File
 from mriqc import config
+from nipype.interfaces.base import CommandLine, SimpleInterface, TraitedSpec, traits
 from niworkflows.interfaces.nibabel import ApplyMask
 from utils import save
 
@@ -37,6 +39,7 @@ from mriqc_flyte._helpers import (
     mriqc_loggers,
     new_workdir,
     run_interface,
+    set_environ,
     upload,
     upload_list,
 )
@@ -123,3 +126,48 @@ def upload_list_file(tmp_path):
 
     for i in range(len(out)):
         assert out[i].path == str(tmp_path / f"file{i}.nii.gz")
+
+
+def test_set_environ(monkeypatch):
+    monkeypatch.setenv("KEPT", "before")
+    monkeypatch.delenv("ADDED", raising=False)
+    with set_environ(KEPT="during", ADDED="during"):
+        assert os.environ["KEPT"] == "during"
+    assert os.environ.get("KEPT") == "before"
+    assert os.environ.get("ADDED") is None
+    # None leaves a variable as it is, whether it was set or not
+    with set_environ(KEPT=None, ADDED=None):
+        assert os.environ["KEPT"] == "before"
+        assert "ADDED" not in os.environ
+    assert os.environ["KEPT"] == "before"
+
+
+class _ReadEnvironOutputSpec(TraitedSpec):
+    value = traits.Str()
+
+
+class ReadEnviron(SimpleInterface):
+    """A Python interface, like niworkflows' registration: it has no ``environ`` input."""
+
+    output_spec = _ReadEnvironOutputSpec
+
+    def _run_interface(self, runtime):
+        self._results["value"] = os.environ.get("MRIQC_FLYTE_TEST", "<unset>")
+        return runtime
+
+
+def test_run_interface_environ_python(tmp_path, monkeypatch):
+    monkeypatch.delenv("MRIQC_FLYTE_TEST", raising=False)
+    outputs = run_interface(ReadEnviron(), tmp_path, environ={"MRIQC_FLYTE_TEST": "seen"})
+    assert outputs.get("value") == "seen"
+    assert os.environ.get("MRIQC_FLYTE_TEST") is None
+
+
+def test_run_interface_environ_command(tmp_path, monkeypatch):
+    monkeypatch.delenv("MRIQC_FLYTE_TEST", raising=False)
+    cmd = CommandLine(command="sh", args="-c 'printenv MRIQC_FLYTE_TEST > seen.txt'")
+    run_interface(cmd, tmp_path, environ={"MRIQC_FLYTE_TEST": "seen"})
+    assert (tmp_path / "seen.txt").read_text() == "seen\n"
+    # The nipype way: in the command's own environment, never in the process's
+    assert cmd.inputs.environ == {"MRIQC_FLYTE_TEST": "seen"}
+    assert os.environ.get("MRIQC_FLYTE_TEST") is None

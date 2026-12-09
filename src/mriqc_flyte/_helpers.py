@@ -25,6 +25,8 @@
 import asyncio
 import os
 import tempfile
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 
 from flyte.io import File
@@ -49,10 +51,12 @@ def mriqc_loggers() -> None:
             setattr(config.loggers, name, nipype_logging.getLogger(f"nipype.{name}"))
 
 
-def run_interface(interface, cwd, **inputs) -> dict:
+def run_interface(interface, cwd, environ: dict[str, str] | None = None, **inputs) -> dict:
     """Run a nipype interface in the folder ``cwd`` and return its defined outputs.
 
-    Only pass defined values to the interface. ``None`` values are ignored.
+    Only pass defined values to the interface. ``None`` values are ignored. ``environ`` sets
+    environment variables for the run, for programs that read a setting only from there
+    (``ANTS_RANDOM_SEED``).
 
     The resource monitor is off for every run: if nipype's config turns it on, each run
     starts a thread that polls the process. Observability in Flyte is implemented differently
@@ -72,8 +76,17 @@ def run_interface(interface, cwd, **inputs) -> dict:
 
     interface.resource_monitor = False
 
-    result = interface.run(cwd=str(cwd))
+    environ = dict(environ or {})
 
+    if environ and "environ" in interface.inputs.copyable_trait_names():
+        interface.inputs.environ = interface.inputs.environ | environ
+        environ.clear()
+
+    with set_environ(**environ):
+        result = interface.run(cwd=str(cwd))
+
+    if result.outputs is None:  # an interface without outputs, such as a bare CommandLine
+        return {}
     outputs = {}
     for name, value in result.outputs.get().items():
         if isdefined(value):
@@ -141,3 +154,27 @@ async def upload_list(paths: list[str | Path]) -> list[File]:
     ```
     """
     return list(await asyncio.gather(*(upload(f) for f in paths)))
+
+
+@contextmanager
+def set_environ(**values: str | None) -> Iterator[None]:
+    """Set environment variables inside a ``with`` block, then restore them.
+
+    A ``None`` value leaves that variable as it is. ``os.environ`` belongs to the whole
+    process, so the threads rule of :func:`run_interface` applies here too.
+    """
+    saved = {name: os.environ.get(name) for name in values}  # None: it was not set
+
+    try:
+        # set env
+        for k, v in values.items():
+            if v is not None:
+                os.environ[k] = v
+        yield  # the body of the with block runs here
+    finally:  # even when the body raises
+        # clear environment variables
+        for k, v in saved.items():
+            if v is not None:
+                os.environ[k] = v
+            else:
+                os.environ.pop(k, None)

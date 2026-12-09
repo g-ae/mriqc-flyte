@@ -108,9 +108,21 @@ async def project_tpms(
 
 
 def register_impl(
-    moving, moving_mask, modality, template_id, flavor, nthreads, ants_float, cwd
+    moving,
+    moving_mask,
+    modality,
+    template_id,
+    flavor,
+    nthreads,
+    ants_float,
+    seed: int | None,
+    cwd,
 ) -> dict[str, str]:
     """Register the bias-corrected image to the template (MRIQC's ``SpatialNormalization``).
+
+        ``seed`` is ANTs' own seed (``AnatSettings.ants_seed``, derived from the random seed),
+    passed as ``ANTS_RANDOM_SEED``. With one thread, the transform then equals MRIQC's for the same
+    random seed; with ``None``, it changes from run to run.
 
     Returns the paths of the composite transform from the subject to the template, of its
     inverse and of the report, as ``fwd_xfm``, ``inv_xfm`` and ``report``.
@@ -127,6 +139,7 @@ def register_impl(
         num_threads=nthreads,
         float=ants_float,
         template=template_id,
+        environ=None if seed is None else {"ANTS_RANDOM_SEED": str(seed)},
     )
     return {
         "fwd_xfm": outputs["composite_transform"],
@@ -144,12 +157,21 @@ async def register(
     flavor: str,
     nthreads: int,
     ants_float: bool,
+    seed: int | None,
 ) -> Registration:
     """Register the bias-corrected image to the template."""
     moving, moving_mask = await localize(moving, moving_mask)
     cwd = new_workdir(tempfile.gettempdir(), "mni_registration")
     out = register_impl(
-        moving, moving_mask, modality, template_id, flavor, nthreads, ants_float, cwd
+        moving,
+        moving_mask,
+        modality,
+        template_id,
+        flavor,
+        nthreads,
+        ants_float,
+        seed,
+        cwd,
     )
     reg = Registration(
         fwd_xfm=await upload(out["fwd_xfm"]),
