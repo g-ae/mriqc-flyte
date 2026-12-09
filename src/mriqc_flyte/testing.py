@@ -261,5 +261,5 @@ def compare_affines(a, b, reference) -> tuple[float, float]:
 
     # A @ inv(B) is a rotation times a stretch: keep the rotation
     rotation, _ = polar((mat_a @ np.linalg.inv(mat_b))[:3, :3])
-    angle = np.acos(np.clip((np.linalg.trace(rotation) - 1) / 2, -1, 1))
+    angle = np.degrees(np.acos(np.clip((np.linalg.trace(rotation) - 1) / 2, -1, 1)))
     return float(displacement), float(angle)
