@@ -126,6 +126,7 @@ def register_impl(
         flavor=flavor,
         num_threads=nthreads,
         float=ants_float,
+        template=template_id,
     )
     return {
         "fwd_xfm": outputs["composite_transform"],
