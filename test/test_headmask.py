@@ -58,8 +58,8 @@ def test_headmask(tmp_path):
     )
 
     assert_images_close(
-        out["denoised"],
         baseline_node_apply_mask["outputs"]["out_file"],
+        out["denoised"],
         rtol=TOLERANCES["head_mask"]["rtol"],
         atol=0.0,
     )

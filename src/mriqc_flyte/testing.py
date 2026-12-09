@@ -55,7 +55,7 @@ TOLERANCES = {
     "synthstrip": {"dice": 0.999},
     # HeadMask workflow is deterministic (numpy and scipy only, seeded)
     # Exact match expected in dev container
-    "head_mask": {"rtol": 1e-6, "dice": 0.999},
+    "head_mask": {"rtol": 0.0, "dice": 1.0},
 }
 
 
