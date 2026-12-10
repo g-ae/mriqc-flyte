@@ -25,6 +25,7 @@
 import shutil
 import tempfile
 import typing
+from numbers import Integral
 from pathlib import Path
 
 from flyte.io import File
@@ -556,3 +557,78 @@ async def harmonize(in_file: File, seg: Segmentation, brain_mask: File) -> File:
     )
 
     return await upload(outputs["out_file"])
+
+
+def structural_measures_impl(
+    in_file: str,
+    harmonized: str,
+    bias: str,
+    head_mask: str,
+    air_mask: str,
+    art_mask: str,
+    rot_mask: str,
+    segm: str,
+    pvms: list[str],
+    tpms: list[str],
+    fwhm: list[float],
+    cwd: str | Path,
+) -> dict[str, float | int]:
+    """Compute the structural IQMs (MRIQC's ``measures`` node).
+
+    Numpy integers returned from StructuralQC are numbers.Integral, which Flyte refuses.
+    Cast the ``Integral``s to int
+    """
+    from mriqc.interfaces.anatomical import StructuralQC
+
+    outputs = run_interface(
+        StructuralQC(human=True),
+        cwd,
+        in_file=in_file,
+        in_noinu=harmonized,
+        in_bias=bias,
+        head_msk=head_mask,
+        air_msk=air_mask,
+        artifact_msk=art_mask,
+        rot_msk=rot_mask,
+        in_segm=segm,
+        in_pvms=pvms,
+        mni_tpms=tpms,
+        in_fwhm=fwhm,
+    )
+
+    print(outputs)
+    # Flyte refuses numpy numbers. numpy's integers are numbers.Integral, its floats are not
+    return {
+        key: int(value) if isinstance(value, Integral) else value
+        for key, value in outputs["out_qc"].items()
+    }
+
+
+@anat_env.task
+async def structural_measures(
+    conformed: File,
+    harmonized: File,
+    bias: File,
+    head_mask: File,
+    air_masks: AirMasks,
+    segmentation: Segmentation,
+    tpms: list[File],
+    fwhm: list[float],
+) -> dict[str, float | int]:
+    """Compute the structural IQMs of the conformed image."""
+    files = {
+        "in_file": conformed,
+        "harmonized": harmonized,
+        "air_mask": air_masks.air,
+        "bias": bias,
+        "head_mask": head_mask,
+        "art_mask": air_masks.art,
+        "rot_mask": air_masks.rot,
+        "segm": segmentation.segm,
+        "pvms": segmentation.pvms,
+        "tpms": tpms,
+    }
+    # localize() keeps the order, so the names and the paths pair up again
+    paths = dict(zip(files, await localize(*files.values()), strict=True))
+    cwd = new_workdir(tempfile.gettempdir(), "structural_measures")
+    return structural_measures_impl(**paths, fwhm=fwhm, cwd=cwd)
