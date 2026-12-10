@@ -423,15 +423,15 @@ def harmonize_impl(in_file, brain_mask, wm_pvm, cwd) -> dict:
 
 
 @anat_env.task
-async def harmonize(seg: Segmentation, brain_mask: File) -> File:
+async def harmonize(in_file: File, seg: Segmentation, brain_mask: File) -> File:
     """
     Rescale the bias-corrected image so that themedian intensity of the white matter is 1000.
     """
-    segm, wm_pvm, brain_mask = await localize(seg.segm, seg.pvms[2], brain_mask)
+    in_file, wm_pvm, brain_mask = await localize(in_file, seg.pvms[2], brain_mask)
     cwd = new_workdir(tempfile.gettempdir(), "harmonize")
 
     outputs = harmonize_impl(
-        segm,
+        in_file=in_file,
         brain_mask=brain_mask,
         wm_pvm=wm_pvm,
         cwd=cwd,
