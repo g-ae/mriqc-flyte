@@ -23,6 +23,7 @@
 """sMRI tasks and the anat_qc parent task"""
 
 import tempfile
+import typing
 from pathlib import Path
 
 from flyte.io import File
@@ -31,7 +32,7 @@ from templateflow.api import get as get_template
 
 from mriqc_flyte._helpers import localize, new_workdir, run_interface, upload
 from mriqc_flyte.env import anat_env
-from mriqc_flyte.models import HeadMask, Registration
+from mriqc_flyte.models import AnatInput, HeadMask, IQMFiles, Registration
 
 
 def conform_impl(in_file: str, cwd: str | Path) -> str:
@@ -240,4 +241,88 @@ async def head_mask(corrected: File, mask: File, tpms: list[File], seed: int | N
 
     return HeadMask(
         head_mask=await upload(out["head_mask"]), denoised=await upload(out["denoised"])
+    )
+
+
+def write_iqms_impl(
+    in_file: str,
+    bids_relpath: str,
+    modality: str,
+    metadata: dict[str, typing.Any],
+    entities: dict[str, typing.Any],
+    iqms: dict[str, float | int],
+    qi2: float,
+    air_mask: str,
+    rot_mask: str,
+    dsname: str,
+    debug: bool,
+    cwd: str | Path,
+) -> dict[str, str]:
+    """Write the IQM table and its sidecar (MRIQC's ``provenance`` and ``datasink``).
+
+    Returns the paths to the IQM table and its JSON sidecar.
+    """
+    from mriqc.interfaces.bids import IQMFileSink
+    from mriqc.interfaces.reports import AddProvenance
+
+    prov = run_interface(
+        AddProvenance(),
+        cwd,
+        in_file=in_file,  # the real file: AddProvenance computes its checksum
+        air_msk=air_mask,
+        rot_msk=rot_mask,
+        modality=modality,
+    )["out_prov"]
+    # Trap: AddProvenance reads its testing flag from mriqc.config, which no task sets up
+    prov["settings"]["testing"] = debug
+    outputs = run_interface(
+        IQMFileSink(out_dir=str(cwd), dataset=dsname),
+        cwd,
+        # Trap: never opened; the sink walks up it to the sub- folder to name its files
+        in_file="/bids/" + bids_relpath,
+        modality=modality,
+        entities=entities,
+        metadata=metadata,
+        provenance=prov,
+        root=iqms,
+        # Trap: qi_2 is not in the sink's spec; run_interface() sets it as an attribute
+        qi_2=qi2,
+    )
+    return {"iqms": outputs["out_file"], "sidecar": outputs["out_sidecar"]}
+
+
+@anat_env.task
+async def write_iqms(
+    anat: AnatInput,
+    iqms: dict[str, float | int],
+    qi2: float,
+    air_mask: File,
+    rot_mask: File,
+    dsname: str,
+    debug: bool,
+) -> IQMFiles:
+    """
+    Write the IQM table and its sidecar (MRIQC's ``provenance`` and ``datasink``).
+    """
+    in_file, air_mask_path, rot_mask_path = await localize(anat.in_file, air_mask, rot_mask)
+    cwd = new_workdir(tempfile.gettempdir(), "write_iqms")
+
+    outputs = write_iqms_impl(
+        in_file=in_file,
+        bids_relpath=anat.bids_relpath,
+        modality=anat.modality,
+        metadata=anat.metadata,
+        entities=anat.entities,
+        iqms=iqms,
+        qi2=qi2,
+        air_mask=air_mask_path,
+        rot_mask=rot_mask_path,
+        dsname=dsname,
+        debug=debug,
+        cwd=cwd,
+    )
+
+    return IQMFiles(
+        iqms=await upload(outputs["iqms"]),
+        sidecar=await upload(outputs["sidecar"]),
     )

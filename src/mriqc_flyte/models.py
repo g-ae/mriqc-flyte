@@ -119,3 +119,13 @@ class HeadMask:
     """The mask of the whole head, scalp included."""
     denoised: File
     """The enhanced image within the brain mask, which Atropos segments."""
+
+
+@dataclass(frozen=True)
+class IQMFiles:
+    """ComputeIQM workflow outputs"""
+
+    iqms: File
+    """IQMs parquet table"""
+    sidecar: File
+    """IQMs JSON sidecar"""
