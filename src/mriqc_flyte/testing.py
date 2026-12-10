@@ -63,6 +63,8 @@ TOLERANCES = {
     # Resampling Tissue probability maps (TPMs) is deterministic.
     # For the same inputs, we'll get the same result.
     "project_tpms": {"rtol": 0.0},
+    # (numpy, scipy's chi2 fit and scikit-learn's KDE, identical between the baseline runs)
+    "qi2": {"abs": 0.0},
 }
 
 

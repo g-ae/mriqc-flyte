@@ -31,7 +31,7 @@ from templateflow.api import get as get_template
 
 from mriqc_flyte._helpers import localize, new_workdir, run_interface, upload
 from mriqc_flyte.env import anat_env
-from mriqc_flyte.models import HeadMask, Registration
+from mriqc_flyte.models import QI2, HeadMask, Registration
 
 
 def conform_impl(in_file: str, cwd: str | Path) -> str:
@@ -241,3 +241,27 @@ async def head_mask(corrected: File, mask: File, tpms: list[File], seed: int | N
     return HeadMask(
         head_mask=await upload(out["head_mask"]), denoised=await upload(out["denoised"])
     )
+
+
+def compute_qi2_impl(in_file, hat_mask, cwd) -> dict:
+    """
+    Compute the artifact mask
+    """
+    from mriqc.interfaces import ComputeQI2
+
+    outputs = run_interface(ComputeQI2(), cwd=cwd, in_file=in_file, air_msk=hat_mask)
+
+    return {"qi2": outputs["qi2"], "plot": outputs["out_file"]}
+
+
+@anat_env.task
+async def compute_qi2(in_file: File, hat_mask: File) -> QI2:
+    """
+    Compute the artifact mask
+    """
+    in_file, hat_mask = await localize(in_file, hat_mask)
+    cwd = new_workdir(tempfile.gettempdir(), "compute_qi2")
+
+    outputs = compute_qi2_impl(in_file=in_file, hat_mask=hat_mask, cwd=cwd)
+
+    return QI2(qi2=outputs["qi2"], plot=await upload(outputs["plot"]))

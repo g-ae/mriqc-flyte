@@ -119,3 +119,14 @@ class HeadMask:
     """The mask of the whole head, scalp included."""
     denoised: File
     """The enhanced image within the brain mask, which Atropos segments."""
+
+
+@dataclass(frozen=True)
+class QI2:
+    """The outputs of the ComputeQI2 node (``compute_qi2``)"""
+
+    qi2: float
+    """IQM of how well a theoretical noise distribution fits the
+background intensities"""
+    plot: File
+    """SVG plot"""
