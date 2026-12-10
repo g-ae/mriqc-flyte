@@ -20,7 +20,7 @@
 #
 #     https://www.nipreps.org/community/licensing/
 #
-"""Tests for the Compute IQMs workflow"""
+"""Tests for the afni smoothness estimation (``estimate_fwhm``) of ``ComputeIQMs`` workflow"""
 
 import numpy as np
 import pytest
