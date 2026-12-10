@@ -30,7 +30,6 @@ from mriqc_flyte.testing import TOLERANCES, baseline_node, dice
 
 
 @pytest.mark.baseline
-@pytest.mark.binaries
 def test_air_mask(tmp_path):
     art_mask = baseline_node("run-1", "AirMaskWorkflow", "ArtifactMask")
     rot_mask = baseline_node("run-1", "AirMaskWorkflow", "RotationMask")
