@@ -63,6 +63,9 @@ TOLERANCES = {
     # Resampling Tissue probability maps (TPMs) is deterministic.
     # For the same inputs, we'll get the same result.
     "project_tpms": {"rtol": 0.0},
+    # 3dFWHMx prints six significant digits.
+    # anything after that may be small rouding differences
+    "fwhm": {"abs": 1e-6},
 }
 
 
