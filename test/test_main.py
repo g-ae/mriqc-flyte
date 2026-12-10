@@ -20,7 +20,7 @@
 #
 #     https://www.nipreps.org/community/licensing/
 #
-"""Tests for the collect_inputs function in main"""
+"""Tests for the functions in the main.py file"""
 
 import json
 from pathlib import Path
