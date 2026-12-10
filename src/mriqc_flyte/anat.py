@@ -22,6 +22,7 @@
 #
 """sMRI tasks and the anat_qc parent task"""
 
+import asyncio
 import shutil
 import tempfile
 import typing
@@ -49,8 +50,10 @@ from mriqc_flyte.models import (
     Normalization,
     Registration,
     Segmentation,
+    SkullStrip,
 )
 from mriqc_flyte.settings import AnatSettings
+from mriqc_flyte.shared import estimate_fwhm
 
 
 def conform_impl(in_file: str, cwd: str | Path) -> str:
@@ -632,3 +635,49 @@ async def structural_measures(
     paths = dict(zip(files, await localize(*files.values()), strict=True))
     cwd = new_workdir(tempfile.gettempdir(), "structural_measures")
     return structural_measures_impl(**paths, fwhm=fwhm, cwd=cwd)
+
+
+@anat_env.task
+async def compute_iqms(
+    anat: AnatInput,
+    conformed: File,
+    skull: SkullStrip,
+    head_mask: File,
+    air: AirMasks,
+    seg: Segmentation,
+    tpms: list[File],
+    settings: AnatSettings,
+) -> IQMFiles:
+    """Compute the IQMs and write the IQM files (MRIQC's ``ComputeIQMs`` sub-workflow).
+
+    ``estimate_fwhm``, ``compute_qi2`` and ``harmonize`` run in parallel as they only
+    need the task's inputs, then ``structural_measures`` runs independently because
+    it needs the other nodes' outputs.
+
+    In Flyte local mode, these nodes still run one after the other because ``asyncio``
+    execute tasks cooperatively on a single thread through the event loop.
+    """
+    fwhm, qi2, harmonized = await asyncio.gather(
+        estimate_fwhm(in_file=conformed, mask=skull.mask),
+        compute_qi2(in_file=conformed, hat_mask=air.hat),
+        harmonize(in_file=skull.corrected, seg=seg, brain_mask=skull.mask),
+    )
+    iqms = await structural_measures(
+        conformed=conformed,
+        harmonized=harmonized,
+        bias=skull.bias,
+        head_mask=head_mask,
+        air_masks=air,
+        segmentation=seg,
+        tpms=tpms,
+        fwhm=fwhm,
+    )
+    return await write_iqms(
+        anat=anat,
+        iqms=iqms,
+        qi2=qi2.qi2,
+        air_mask=air.air,
+        rot_mask=air.rot,
+        dsname=settings.dsname,
+        debug=settings.debug,
+    )
