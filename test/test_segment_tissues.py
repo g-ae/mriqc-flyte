@@ -30,7 +30,7 @@ from mriqc_flyte.testing import (
     TOLERANCES,
     assert_images_close,
     baseline_node,
-    mean_dice,
+    dice,
 )
 
 
@@ -55,12 +55,18 @@ def test_segment_tissues(tmp_path):
         cwd=cwd,
     )
 
-    assert (
-        mean_dice(segmentation["outputs"]["classified_image"], out["segm"])
-        >= TOLERANCES["atropos"]["dice"]
-    )
+    # Label by label: a mean over the three tissues can hide one bad label
+    for label in (1, 2, 3):
+        overlap = dice(segmentation["outputs"]["classified_image"], out["segm"], label=label)
+        assert overlap >= TOLERANCES["atropos"]["dice"]
 
-    for i, baseline_img in enumerate(segmentation["outputs"]["_traits_cache_posteriors"]):
+    assert len(out["pvms"]) == 3
+    for baseline_pvm, out_pvm in zip(
+        segmentation["outputs"]["posteriors"], out["pvms"], strict=True
+    ):
         assert_images_close(
-            baseline_img, out["pvms"][i], rtol=TOLERANCES["atropos"]["rtol"], atol=0
+            baseline_pvm,
+            out_pvm,
+            rtol=TOLERANCES["atropos"]["rtol"],
+            atol=TOLERANCES["atropos"]["atol"],
         )
