@@ -43,8 +43,8 @@ def test_estimate_fwhm(tmp_path):
 
     out = estimate_fwhm_impl(in_file, mask, cwd)
 
-    for baseline_fwhm, fwhm in zip(baseline["outputs"]["fwhm"], out, strict=False):
-        assert baseline_fwhm == pytest.approx(fwhm, abs=TOLERANCES["fwhm"]["abs"])
+    assert len(out) == 4
+    np.testing.assert_allclose(out, baseline["outputs"]["fwhm"], rtol=TOLERANCES["fwhm"]["rtol"])
 
 
 def test_estimate_fwhm_cmdline(tmp_path):
