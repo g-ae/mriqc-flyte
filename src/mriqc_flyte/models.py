@@ -132,6 +132,16 @@ class IQMFiles:
 
 
 @dataclass(frozen=True)
+class Segmentation:
+    """The outputs of the tissue segmentation workflow (``segment_tissues``)"""
+
+    segm: File
+    """The label map: 1 is CSF, 2 is GM, 3 is WM, 0 is outside the brain."""
+    pvms: list[File]
+    """The posteriors (partial-volume maps) of CSF, GM and WM, in that order."""
+
+
+@dataclass(frozen=True)
 class AirMasks:
     """The outputs of the AirMask workflow (``air_masks``)"""
 
