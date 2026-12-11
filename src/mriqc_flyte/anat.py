@@ -260,7 +260,10 @@ def write_iqms_impl(
 ) -> dict[str, str]:
     """Write the IQM table and its sidecar (MRIQC's ``provenance`` and ``datasink``).
 
-    Returns the paths to the IQM table and its JSON sidecar.
+    The table, ``<scan>+iqms.parquet`` under ``cwd``, has one row: the IQMs and ``qi_2``. Its
+    sidecar, ``<scan>+iqms.json``, holds MRIQC's version, the modality, the BIDS entities and
+    metadata, the provenance (the input's checksum, the ``testing`` flag and the mask
+    warnings) and the type of each column. Returns their paths as ``iqms`` and ``sidecar``.
     """
     from mriqc.interfaces.bids import IQMFileSink
     from mriqc.interfaces.reports import AddProvenance

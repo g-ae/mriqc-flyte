@@ -123,7 +123,7 @@ class HeadMask:
 
 @dataclass(frozen=True)
 class IQMFiles:
-    """ComputeIQM workflow outputs"""
+    """The two files MRIQC writes for each scan (``write_iqms``)."""
 
     iqms: File
     """IQMs parquet table"""
