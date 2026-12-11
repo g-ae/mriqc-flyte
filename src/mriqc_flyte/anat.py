@@ -22,16 +22,33 @@
 #
 """sMRI tasks and the anat_qc parent task"""
 
+import shutil
 import tempfile
+import typing
 from pathlib import Path
 
 from flyte.io import File
 from niworkflows.interfaces.reportlets.registration import SpatialNormalizationRPT
 from templateflow.api import get as get_template
 
-from mriqc_flyte._helpers import localize, new_workdir, run_interface, upload
+from mriqc_flyte._helpers import (
+    localize,
+    new_workdir,
+    run_interface,
+    upload,
+    upload_list,
+)
 from mriqc_flyte.env import anat_env
-from mriqc_flyte.models import QI2, AirMasks, HeadMask, Normalization, Registration
+from mriqc_flyte.models import (
+    QI2,
+    AirMasks,
+    AnatInput,
+    HeadMask,
+    IQMFiles,
+    Normalization,
+    Registration,
+    Segmentation,
+)
 from mriqc_flyte.settings import AnatSettings
 
 
@@ -269,6 +286,153 @@ async def compute_qi2(in_file: File, hat_mask: File) -> QI2:
     return QI2(qi2=outputs["qi2"], plot=await upload(outputs["plot"]))
 
 
+def write_iqms_impl(
+    in_file: str,
+    bids_relpath: str,
+    modality: str,
+    metadata: dict[str, typing.Any],
+    entities: dict[str, typing.Any],
+    iqms: dict[str, float | int],
+    qi2: float,
+    air_mask: str,
+    rot_mask: str,
+    dsname: str,
+    debug: bool,
+    cwd: str | Path,
+) -> dict[str, str]:
+    """Write the IQM table and its sidecar (MRIQC's ``provenance`` and ``datasink``).
+
+    The table, ``<scan>+iqms.parquet`` under ``cwd``, has one row: the IQMs and ``qi_2``. Its
+    sidecar, ``<scan>+iqms.json``, holds MRIQC's version, the modality, the BIDS entities and
+    metadata, the provenance (the input's checksum, the ``testing`` flag and the mask
+    warnings) and the type of each column. Returns their paths as ``iqms`` and ``sidecar``.
+    """
+    from mriqc.interfaces.bids import IQMFileSink
+    from mriqc.interfaces.reports import AddProvenance
+
+    prov = run_interface(
+        AddProvenance(),
+        cwd,
+        in_file=in_file,  # the real file: AddProvenance computes its checksum
+        air_msk=air_mask,
+        rot_msk=rot_mask,
+        modality=modality,
+    )["out_prov"]
+    # Trap: AddProvenance reads its testing flag from mriqc.config, which no task sets up
+    prov["settings"]["testing"] = debug
+    outputs = run_interface(
+        IQMFileSink(out_dir=str(cwd), dataset=dsname),
+        cwd,
+        # Trap: never opened; the sink walks up it to the sub- folder to name its files
+        in_file="/bids/" + bids_relpath,
+        modality=modality,
+        entities=entities,
+        metadata=metadata,
+        provenance=prov,
+        root=iqms,
+        # Trap: qi_2 is not in the sink's spec; run_interface() sets it as an attribute
+        qi_2=qi2,
+    )
+    return {"iqms": outputs["out_file"], "sidecar": outputs["out_sidecar"]}
+
+
+@anat_env.task
+async def write_iqms(
+    anat: AnatInput,
+    iqms: dict[str, float | int],
+    qi2: float,
+    air_mask: File,
+    rot_mask: File,
+    dsname: str,
+    debug: bool,
+) -> IQMFiles:
+    """
+    Write the IQM table and its sidecar (MRIQC's ``provenance`` and ``datasink``).
+    """
+    in_file, air_mask_path, rot_mask_path = await localize(anat.in_file, air_mask, rot_mask)
+    cwd = new_workdir(tempfile.gettempdir(), "write_iqms")
+
+    outputs = write_iqms_impl(
+        in_file=in_file,
+        bids_relpath=anat.bids_relpath,
+        modality=anat.modality,
+        metadata=anat.metadata,
+        entities=anat.entities,
+        iqms=iqms,
+        qi2=qi2,
+        air_mask=air_mask_path,
+        rot_mask=rot_mask_path,
+        dsname=dsname,
+        debug=debug,
+        cwd=cwd,
+    )
+
+    return IQMFiles(
+        iqms=await upload(outputs["iqms"]),
+        sidecar=await upload(outputs["sidecar"]),
+    )
+
+
+def segment_tissues_impl(in_file, mask, tpms, nthreads, seeded: bool, cwd) -> dict:
+    """Segment the brain into CSF (1), GM (2) and WM (3) with Atropos (MRIQC's ``segmentation``).
+
+    The tissue maps are copied to ``priors_01.nii.gz`` to ``priors_03.nii.gz``, in the order of
+    ``tpms`` (CSF, GM, WM): Atropos expands ``priors_%02d.nii.gz``, and the number is the label.
+    With ``seeded``, Atropos uses its constant seed instead of the clock, as MRIQC does with a
+    random seed (Atropos ignores ``ANTS_RANDOM_SEED``). Returns the label map as ``segm`` and
+    the posteriors, in label order, as ``pvms``.
+    """
+    from nipype.interfaces.ants import Atropos
+
+    # The number in the name is the label; the maps from project_tpms are .nii.gz
+    for label, tpm in enumerate(tpms, start=1):
+        shutil.copyfile(tpm, Path(cwd) / f"priors_{label:02d}.nii.gz")
+
+    output = run_interface(
+        Atropos(
+            initialization="PriorProbabilityImages",
+            number_of_tissue_classes=3,
+            prior_weighting=0.1,
+            mrf_radius=[1, 1, 1],
+            mrf_smoothing_factor=0.01,
+            save_posteriors=True,
+            out_classified_image_name="segment.nii.gz",
+            output_posteriors_name_template="segment_%02d.nii.gz",
+            num_threads=nthreads,
+        ),
+        cwd=cwd,
+        intensity_images=in_file,
+        mask_image=mask,
+        prior_image=f"{cwd}/priors_%02d.nii.gz",
+        use_random_seed=not seeded,
+    )
+
+    return {"segm": output["classified_image"], "pvms": output["posteriors"]}
+
+
+@anat_env.task
+async def segment_tissues(
+    denoised: File, mask: File, tpms: list[File], nthreads: int, seeded: bool
+) -> Segmentation:
+    """Segment the denoised image within the brain mask, with the tissue maps as priors."""
+    denoised, mask, tpms = await localize(denoised, mask, tpms)
+    cwd = new_workdir(tempfile.gettempdir(), "segment_tissues")
+
+    out = segment_tissues_impl(
+        in_file=denoised,
+        mask=mask,
+        tpms=tpms,
+        nthreads=nthreads,
+        seeded=seeded,
+        cwd=cwd,
+    )
+
+    return Segmentation(
+        segm=await upload(out["segm"]),
+        pvms=await upload_list(out["pvms"]),
+    )
+
+
 def air_masks_impl(in_file, head_mask, fwd_xfm, cwd) -> dict:
     """
     Calculate air, artifacts and "hat" masks to evaluate noise in the background.
@@ -351,3 +515,44 @@ async def spatial_normalization(
         xfm=registration,
         tpms=applied_transforms,
     )
+
+
+def harmonize_impl(in_file, brain_mask, wm_pvm, cwd) -> dict:
+    """
+    Rescale the bias-corrected image so that the median intensity of the white matter is 1000.
+
+    ``wm_pvm`` is the white-matter partial-volume map.
+
+    Return the output from MRIQC's ``Harmonize`` interface
+    """
+    from mriqc.interfaces import Harmonize
+
+    outputs = run_interface(
+        Harmonize(),
+        cwd=cwd,
+        in_file=in_file,
+        brain_mask=brain_mask,
+        wm_mask=wm_pvm,
+    )
+
+    return outputs
+
+
+@anat_env.task
+async def harmonize(in_file: File, seg: Segmentation, brain_mask: File) -> File:
+    """
+    Rescale the bias-corrected image so that the median intensity of the white matter is 1000.
+
+    The white-matter map is the last of the segmentation's three maps (CSF, GM, WM), as in MRIQC.
+    """
+    in_file, wm_pvm, brain_mask = await localize(in_file, seg.pvms[2], brain_mask)
+    cwd = new_workdir(tempfile.gettempdir(), "harmonize")
+
+    outputs = harmonize_impl(
+        in_file=in_file,
+        brain_mask=brain_mask,
+        wm_pvm=wm_pvm,
+        cwd=cwd,
+    )
+
+    return await upload(outputs["out_file"])
