@@ -46,7 +46,7 @@ from mriqc_flyte.models import (
     IQMFiles,
     Normalization,
     Registration,
-    Segmentation
+    Segmentation,
 )
 from mriqc_flyte.settings import AnatSettings
 
