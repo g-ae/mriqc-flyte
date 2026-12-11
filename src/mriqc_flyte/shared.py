@@ -160,8 +160,11 @@ async def skullstrip(in_file: File, model: str, nthreads: int) -> SkullStrip:
 
 
 def estimate_fwhm_impl(in_file, mask, cwd) -> list[float]:
-    """
-    AFNI check smoothing
+    """Estimate the smoothness of the image inside the mask, with AFNI's 3dFWHMx.
+
+    Returns four floats in mm, as MRIQC's ``_tofloat`` gives them: the FWHM along x, y and
+    z, then AFNI's combined estimate. ``get_fwhmx()`` passes ``-ShowMeClassicFWHM``: without
+    it, a recent AFNI prints the classic values as zeros.
     """
     from mriqc.workflows.utils import get_fwhmx
 
@@ -177,9 +180,7 @@ def estimate_fwhm_impl(in_file, mask, cwd) -> list[float]:
 
 @anat_env.task
 async def estimate_fwhm(in_file: File, mask: File) -> list[float]:
-    """
-    AFNI check smoothing
-    """
+    """Estimate the smoothness of the image inside the brain mask (MRIQC's ``smoothness``)."""
     in_file, mask = await localize(in_file, mask)
     cwd = new_workdir(tempfile.gettempdir(), "estimate_fwhm")
 
