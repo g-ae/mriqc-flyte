@@ -31,6 +31,22 @@ import pytest
 
 from mriqc_flyte.main import collect_inputs
 
+# What MRIQC takes from the dataset below, in the order collect_inputs() returns it
+TAKEN = [
+    "sub-01/anat/sub-01_T1w.nii.gz",
+    "sub-01/anat/sub-01_T2w.nii.gz",
+    "sub-02/ses-1/anat/sub-02_ses-1_T1w.nii",
+    "sub-02/ses-1/anat/sub-02_ses-1_part-mag_T2w.nii.gz",
+    "sub-03/anat/sub-03_desc-defaced_T1w.nii.gz",  # not valid BIDS, but MRIQC takes it
+]
+# What it leaves: FLAIR, a phase image, a functional scan, and a folder BIDS tools skip
+LEFT = [
+    "sub-01/anat/sub-01_FLAIR.nii.gz",
+    "sub-01/anat/sub-01_part-phase_T1w.nii.gz",
+    "sub-01/func/sub-01_task-rest_bold.nii.gz",
+    "sourcedata/sub-01/anat/sub-01_T1w.nii.gz",
+]
+
 
 @pytest.fixture
 def tiny_bids(tmp_path):
@@ -38,13 +54,7 @@ def tiny_bids(tmp_path):
     description = {"Name": "tiny", "BIDSVersion": "1.10.0"}
     (tmp_path / "dataset_description.json").write_text(json.dumps(description))
     img = nb.Nifti1Image(np.zeros((4, 4, 4), dtype="uint8"), np.eye(4))
-    for relpath in (
-        "sub-01/anat/sub-01_T1w.nii.gz",
-        "sub-01/anat/sub-01_T2w.nii.gz",
-        "sub-01/anat/sub-01_FLAIR.nii.gz",
-        "sub-01/anat/sub-01_part-phase_T1w.nii.gz",
-        "sub-01/func/sub-01_task-rest_bold.nii.gz",
-    ):
+    for relpath in TAKEN + LEFT:
         (tmp_path / relpath).parent.mkdir(parents=True, exist_ok=True)
         img.to_filename(tmp_path / relpath)
     return tmp_path
@@ -52,11 +62,9 @@ def tiny_bids(tmp_path):
 
 def test_collect_inputs(tiny_bids):
     inputs = collect_inputs(tiny_bids)
-    relpaths = [a.bids_relpath for a in inputs]
-    assert len(relpaths) == 2
-    relpaths.sort()
-    assert "T1w" in relpaths[0]
-    assert "T2w" in relpaths[1]
+    # Relative to the dataset's root: later tasks name the IQM files from this path
+    assert [a.bids_relpath for a in inputs] == TAKEN
+    assert [a.modality for a in inputs] == ["T1w", "T2w", "T1w", "T2w", "T1w"]
 
 
 def test_data_circle_tests():
@@ -69,8 +77,10 @@ def test_data_circle_tests():
 
     # folder is available
     inputs = collect_inputs(p)
-    relpaths = [a.bids_relpath for a in inputs]
 
-    assert len(relpaths) == 4
-    for path in relpaths:
-        assert "T1w" in path
+    assert [a.bids_relpath for a in inputs] == [
+        "sub-50137/anat/sub-50137_T1w.nii.gz",
+        "sub-50152/anat/sub-50152_T1w.nii.gz",
+        "sub-50785/anat/sub-50785_T1w.nii.gz",
+        "sub-51187/anat/sub-51187_T1w.nii.gz",
+    ]
