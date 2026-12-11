@@ -122,6 +122,16 @@ class HeadMask:
 
 
 @dataclass(frozen=True)
+class IQMFiles:
+    """The two files MRIQC writes for each scan (``write_iqms``)."""
+
+    iqms: File
+    """IQMs parquet table"""
+    sidecar: File
+    """IQMs JSON sidecar"""
+
+
+@dataclass(frozen=True)
 class Segmentation:
     """The outputs of the tissue segmentation workflow (``segment_tissues``)"""
 
