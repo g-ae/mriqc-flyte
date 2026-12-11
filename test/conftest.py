@@ -70,6 +70,10 @@ def pytest_collection_modifyitems(items):
                 item.add_marker(skip_binaries)
 
 
-@pytest.fixture(scope="session", autouse=True)
+@pytest.fixture(scope="session")
 def baseline_settings():
+    """The settings the baseline ran with: random seed 42, and the defaults otherwise.
+
+    The SynthStrip model is the dev container's.
+    """
     return AnatSettings(synthstrip_model="/opt/freesurfer/models/synthstrip.1.pt", random_seed=42)
