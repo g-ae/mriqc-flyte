@@ -38,7 +38,13 @@ from mriqc_flyte._helpers import (
     upload_list,
 )
 from mriqc_flyte.env import anat_env
-from mriqc_flyte.models import AirMasks, HeadMask, Normalization, Registration, Segmentation
+from mriqc_flyte.models import (
+    AirMasks,
+    HeadMask,
+    Normalization,
+    Registration,
+    Segmentation,
+)
 from mriqc_flyte.settings import AnatSettings
 
 
@@ -308,6 +314,7 @@ async def segment_tissues(
     return Segmentation(
         segm=await upload(out["segm"]),
         pvms=await upload_list(out["pvms"]),
+    )
 
 
 def air_masks_impl(in_file, head_mask, fwd_xfm, cwd) -> dict:
