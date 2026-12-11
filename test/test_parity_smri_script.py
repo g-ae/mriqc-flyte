@@ -1,0 +1,61 @@
+# emacs: -*- mode: python; py-indent-offset: 4; indent-tabs-mode: nil -*-
+# vi: set ft=python sts=4 ts=4 sw=4 et:
+#
+# Copyright The NiPreps Developers <nipreps@gmail.com>
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+#
+# We support and encourage derived works from this project, please read
+# about our expectations at
+#
+#     https://www.nipreps.org/community/licensing/
+#
+"""Tests for the parity sMRI script"""
+
+import sys
+from pathlib import Path
+
+import pandas as pd
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
+
+
+from parity_smri import make_parity_table
+
+
+def test_parity_smri_matching(tmp_path):
+    # create one parquet and use as all inputs, test if matches
+    data = {"d1": 1.0, "d2": 2.0, "d3": 5.63434, "d4": 1000}
+
+    parquet_path = str(tmp_path / "data.parquet")
+    pd.DataFrame(data, index=[0]).to_parquet(path=parquet_path)
+
+    md = make_parity_table(parquet_path, parquet_path, parquet_path)
+
+    assert "port **matches** baseline" in md
+
+
+def test_parity_smri_not_matching(tmp_path):
+    # create two different parquets and test if matches
+    data1 = {"d1": 1.0, "d2": 2.0, "d3": 5.63434, "d4": 1000}
+    data2 = {"d1": 1.0, "d2": 2.0, "d3": 5.63434, "d4": 1001}
+
+    parquet_path1 = str(tmp_path / "data1.parquet")
+    pd.DataFrame(data1, index=[0]).to_parquet(path=parquet_path1)
+
+    parquet_path2 = str(tmp_path / "data2.parquet")
+    pd.DataFrame(data2, index=[0]).to_parquet(path=parquet_path2)
+
+    md = make_parity_table(parquet_path1, parquet_path1, parquet_path2)
+
+    assert "port **does not match** baseline" in md
