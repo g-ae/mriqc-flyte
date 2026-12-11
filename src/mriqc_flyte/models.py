@@ -133,3 +133,13 @@ class AirMasks:
     """Mask of voxels that are too bright to be noise"""
     rot: File
     """Output of RotationMask"""
+
+
+@dataclass(frozen=True)
+class Normalization:
+    """The outputs of the SpatialNormalization workflow (``spatial_normalization``)"""
+
+    xfm: Registration
+    """The outputs of the registration to the template (``register``)"""
+    tpms: list[File]
+    """Tissue probability maps (``project_tpms``)"""

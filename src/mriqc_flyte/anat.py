@@ -31,7 +31,8 @@ from templateflow.api import get as get_template
 
 from mriqc_flyte._helpers import localize, new_workdir, run_interface, upload
 from mriqc_flyte.env import anat_env
-from mriqc_flyte.models import AirMasks, HeadMask, Registration
+from mriqc_flyte.models import AirMasks, HeadMask, Registration, Registration
+from mriqc_flyte.settings import AnatSettings
 
 
 def conform_impl(in_file: str, cwd: str | Path) -> str:
@@ -290,4 +291,37 @@ async def air_masks(conformed: File, head_mask: File, fwd_xfm: File) -> AirMasks
         air=await upload(out["air"]),
         art=await upload(out["art"]),
         rot=await upload(out["rot"]),
+
+
+@anat_env.task
+async def spatial_normalization(
+    corrected: File, mask: File, modality: str, settings: AnatSettings
+) -> Normalization:
+    """Chain the Spatial Normalization steps (MRIQC's ``SpatialNormalization`` workflow)
+
+    The corrected image goes to both nodes, it is first registered to the template in ``register``
+    (MRIQC's ``SpatialNormalization`` node), then project_tpms (MRIQC's ``tpms_std2t1w``)
+    applies the inverse composite transform.
+    """
+    registration = await register(
+        moving=corrected,
+        moving_mask=mask,
+        modality=modality,
+        template_id=settings.template_id,
+        flavor=settings.registration_flavor,
+        nthreads=settings.omp_nthreads,
+        ants_float=settings.ants_float,
+        seed=settings.ants_seed,
+    )
+
+    applied_transforms = await project_tpms(
+        reference=corrected,
+        inv_xfm=registration.inv_xfm,
+        template_id=settings.template_id,
+        ants_float=settings.ants_float,
+    )
+
+    return Normalization(
+        xfm=registration,
+        tpms=applied_transforms,
     )
