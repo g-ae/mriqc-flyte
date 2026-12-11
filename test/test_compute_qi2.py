@@ -24,12 +24,14 @@
 
 import os
 
+import flyte
 import numpy as np
 import pytest
+from flyte.io import File
 from utils import save
 
 from mriqc_flyte._helpers import new_workdir
-from mriqc_flyte.anat import compute_qi2_impl
+from mriqc_flyte.anat import compute_qi2, compute_qi2_impl
 from mriqc_flyte.testing import TOLERANCES, baseline_node
 
 
@@ -47,14 +49,44 @@ def test_compute_qi2(tmp_path):
     assert baseline["outputs"]["qi2"] == pytest.approx(out["qi2"], abs=TOLERANCES["qi2"]["abs"])
 
 
-def test_compute_qi2_synthetic(tmp_path):
+def _synthetic(folder):
+    """A bright cube in a 30-voxel image, with positive noise in the background around it.
+
+    About 24,000 background voxels, all non-zero: enough for ``art_qi2`` to fit them.
+    """
+    shape = (30, 30, 30)
+    head = np.zeros(shape, dtype=bool)
+    head[8:22, 8:22, 8:22] = True
+    data = np.abs(np.random.default_rng(0).normal(0, 10, shape))
+    data[head] = 1000
+    in_file = save(folder / "data.nii.gz", data)
+    hat_mask = save(folder / "hat.nii.gz", (~head).astype("uint8"))
+    return in_file, hat_mask
+
+
+def test_compute_qi2_task(tmp_path):
+    """The task on a synthetic image: no program and no baseline, so CI runs it."""
+    in_file, hat_mask = _synthetic(tmp_path)
+    out = flyte.run(
+        compute_qi2,
+        in_file=File.from_local_sync(in_file),
+        hat_mask=File.from_local_sync(hat_mask),
+    ).outputs()[0]
+
+    # The same value as the _impl's: the task passes each file to its own input
+    impl = compute_qi2_impl(in_file=in_file, hat_mask=hat_mask, cwd=new_workdir(tmp_path, "impl"))
+    assert out.qi2 > 0
+    assert out.qi2 == impl["qi2"]
+    assert os.path.basename(out.plot.path) == "qi2_plot.svg"
+
+
+def test_compute_qi2_empty_background(tmp_path):
+    """Under 1000 non-zero background voxels: QI2 is 0, and the plot is MRIQC's placeholder."""
     in_file = save(tmp_path / "data.nii.gz", np.ones((3, 3, 3)))
     air_msk = save(tmp_path / "mask.nii.gz", np.ones((3, 3, 3)))
     cwd = new_workdir(tmp_path, "compute_qi2")
 
     out = compute_qi2_impl(in_file=in_file, hat_mask=air_msk, cwd=cwd)
 
-    assert isinstance(out["qi2"], float)
-    assert isinstance(out["plot"], str)
-    assert os.path.exists(out["plot"])
-    assert out["plot"].endswith(".svg")
+    assert out["qi2"] == 0.0
+    assert os.path.basename(out["plot"]) == "error.svg"
