@@ -39,6 +39,7 @@ from mriqc_flyte.testing import (
 
 
 @pytest.mark.baseline
+@pytest.mark.binaries
 def test_spatial_normalization(baseline_settings):
     spatialnormalization_baseline_node = baseline_node(
         "run-1", "SpatialNormalization", "SpatialNormalization"
