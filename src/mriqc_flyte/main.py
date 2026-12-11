@@ -22,11 +22,19 @@
 #
 """Entry task looping over all inputs"""
 
+import asyncio
+import os
+import shutil
 from pathlib import Path
 
+import flyte
 from bids import BIDSLayout
+from flyte.io import File
 
-from mriqc_flyte.models import AnatInput, anat_input_from_path
+from mriqc_flyte.anat import anat_qc
+from mriqc_flyte.env import anat_env
+from mriqc_flyte.models import AnatInput, IQMFiles, anat_input_from_path
+from mriqc_flyte.settings import AnatSettings
 
 # MRIQC's query for the structural scans (Pointers), with T1w and T2w only: no FLAIR
 ANAT_QUERY = {
@@ -53,3 +61,55 @@ def collect_inputs(bids_root: str | Path) -> list[AnatInput]:
         anat_input_from_path(root, str(Path(path).relative_to(layout.root)), layout)
         for path in paths
     ]
+
+
+def iqm_relpaths(bids_relpath) -> tuple[str, str]:
+    """
+    Take AnatInput's relative nii.gz file path,
+    change that extension with ``+iqms.parquet`` and ``+iqms.json``
+    """
+
+    # expect file's extension to be .nii.gz
+    path = str(bids_relpath)
+    path = path[: len(path) - 7]  # .nii.gz = 7 chars
+    return (f"{path}+iqms.parquet", f"{path}+iqms.json")
+
+
+@anat_env.task
+async def main(inputs: list[AnatInput], settings: AnatSettings, output_dir: str) -> list[IQMFiles]:
+    """
+    Gather ``anat_qc`` runs over the ``inputs`` list.
+
+    If running locally, this task copies the ``+iqms`` output files to
+    ``output_dir``.
+
+    If running remotely, the task does not have access to the host's file system,
+    so a file copy is not doable and the ``output_dir`` parameter is ignored.
+    """
+    iqm_files = await asyncio.gather(
+        *[anat_qc(anat=anatinput, settings=settings) for anatinput in inputs]
+    )
+
+    # copy result files to output_dir only if running locally
+    if flyte.ctx().mode == "local":
+        out = []
+        for i, iqm in enumerate(iqm_files):
+            file_names = iqm_relpaths(inputs[i].bids_relpath)
+            output_path = Path(output_dir)
+
+            file_names = (output_path / file_names[0], output_path / file_names[1])
+
+            os.makedirs(file_names[0].parent, exist_ok=True)
+
+            shutil.copyfile(iqm.iqms.path, file_names[0])
+            shutil.copyfile(iqm.sidecar.path, file_names[1])
+
+            out.append(
+                IQMFiles(
+                    iqms=File.from_local_sync(file_names[0]),
+                    sidecar=File.from_local_sync(file_names[1]),
+                )
+            )
+        iqm_files = out
+
+    return iqm_files

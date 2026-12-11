@@ -23,14 +23,18 @@
 """Tests for the functions in the main.py file"""
 
 import json
+import os
 from pathlib import Path
 
+import flyte
 import nibabel as nb
 import numpy as np
 import pytest
 
-from mriqc_flyte.main import collect_inputs
+from mriqc_flyte.main import collect_inputs, main
+from mriqc_flyte.models import anat_input_from_path
 
+RELPATH = "sub-50137/anat/sub-50137_T1w.nii.gz"
 # What MRIQC takes from the dataset below, in the order collect_inputs() returns it
 TAKEN = [
     "sub-01/anat/sub-01_T1w.nii.gz",
@@ -84,3 +88,24 @@ def test_data_circle_tests():
         "sub-50785/anat/sub-50785_T1w.nii.gz",
         "sub-51187/anat/sub-51187_T1w.nii.gz",
     ]
+
+
+@pytest.mark.baseline
+@pytest.mark.pipeline
+def test_main(baseline_settings):
+    root = Path("data/circle-tests").resolve()
+    subjects = [
+        "sub-50137/anat/sub-50137_T1w.nii.gz",
+        "sub-50152/anat/sub-50152_T1w.nii.gz",
+    ]
+
+    inputs = [anat_input_from_path(root, subject) for subject in subjects]
+
+    out = flyte.run(
+        main, inputs=inputs, settings=baseline_settings, output_dir="data/test_main"
+    ).outputs()[0]
+
+    assert os.path.exists(out[0].iqms.path)
+    assert os.path.exists(out[0].sidecar.path)
+    assert os.path.exists(out[1].iqms.path)
+    assert os.path.exists(out[1].sidecar.path)
