@@ -26,6 +26,7 @@ import numpy as np
 import pytest
 from utils import save
 
+from mriqc_flyte import shared
 from mriqc_flyte._helpers import new_workdir
 from mriqc_flyte.shared import estimate_fwhm_impl
 from mriqc_flyte.testing import TOLERANCES, baseline_node
@@ -47,15 +48,19 @@ def test_estimate_fwhm(tmp_path):
     np.testing.assert_allclose(out, baseline["outputs"]["fwhm"], rtol=TOLERANCES["fwhm"]["rtol"])
 
 
-def test_estimate_fwhm_cmdline(tmp_path):
-    from mriqc.workflows.utils import get_fwhmx
+def test_estimate_fwhm_cmdline(tmp_path, monkeypatch):
+    """The interface the port runs passes -ShowMeClassicFWHM; without it, AFNI prints zeros."""
+    seen = {}
 
+    def run_interface(interface, cwd, **inputs):
+        for name, value in inputs.items():
+            setattr(interface.inputs, name, value)
+        seen["cmdline"] = interface.cmdline
+        return {"fwhm": (1.0, 2.0, 3.0, 2.5)}
+
+    monkeypatch.setattr(shared, "run_interface", run_interface)
     in_file = save(tmp_path / "data.nii.gz", np.ones((2, 2, 2)))
     mask = save(tmp_path / "mask.nii.gz", np.ones((2, 2, 2)))
 
-    interface = get_fwhmx()
-
-    interface.inputs.in_file = in_file
-    interface.inputs.mask = mask
-
-    assert "-ShowMeClassicFWHM" in interface.cmdline
+    assert estimate_fwhm_impl(in_file, mask, tmp_path) == [1.0, 2.0, 3.0, 2.5]
+    assert "-ShowMeClassicFWHM" in seen["cmdline"]
