@@ -22,10 +22,13 @@
 #
 """Tests for the provenance node"""
 
+import json
 import os
 from pathlib import Path
 
 import flyte
+import nibabel as nb
+import numpy as np
 import pytest
 from flyte.io import File
 
@@ -93,3 +96,35 @@ def test_write_iqms_flyte():
         out.iqms.download_sync(),
         out.sidecar.download_sync(),
     )
+
+
+def test_write_iqms_provenance(tmp_path):
+    """What the baseline cannot show: ``debug`` and each mask reach the provenance."""
+    in_file = tmp_path / "T1w.nii.gz"
+    nb.Nifti1Image(np.zeros((4, 4, 4), dtype="uint8"), np.eye(4)).to_filename(in_file)
+    # AddProvenance warns when the air mask has fewer than 500,000 voxels (here 8) and when
+    # the rotation mask has more than 500 (here 1,000). Swapped, large_rot_frame turns false.
+    air = np.zeros((10, 10, 10), dtype="uint8")
+    air[:2, :2, :2] = 1
+    nb.Nifti1Image(air, np.eye(4)).to_filename(tmp_path / "air.nii.gz")
+    rot = np.ones((10, 10, 10), dtype="uint8")
+    nb.Nifti1Image(rot, np.eye(4)).to_filename(tmp_path / "rot.nii.gz")
+
+    out = write_iqms_impl(
+        in_file=str(in_file),
+        bids_relpath="sub-01/anat/sub-01_T1w.nii.gz",
+        modality="T1w",
+        metadata={},
+        entities={},
+        iqms={"size_x": 4},
+        qi2=0.5,
+        air_mask=str(tmp_path / "air.nii.gz"),
+        rot_mask=str(tmp_path / "rot.nii.gz"),
+        dsname="<unset>",
+        debug=True,
+        cwd=tmp_path,
+    )
+
+    provenance = json.loads(Path(out["sidecar"]).read_text())["provenance"]
+    assert provenance["settings"]["testing"] is True
+    assert provenance["warnings"] == {"small_air_mask": True, "large_rot_frame": True}
