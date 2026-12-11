@@ -129,3 +129,27 @@ class Segmentation:
     """The label map: 1 is CSF, 2 is GM, 3 is WM, 0 is outside the brain."""
     pvms: list[File]
     """The posteriors (partial-volume maps) of CSF, GM and WM, in that order."""
+
+
+@dataclass(frozen=True)
+class AirMasks:
+    """The outputs of the AirMask workflow (``air_masks``)"""
+
+    hat: File
+    """Mask of air outside the head mask"""
+    air: File
+    """Mask of remaining voxels after artifacts"""
+    art: File
+    """Mask of voxels that are too bright to be noise"""
+    rot: File
+    """Output of RotationMask"""
+
+
+@dataclass(frozen=True)
+class Normalization:
+    """The outputs of the SpatialNormalization workflow (``spatial_normalization``)"""
+
+    xfm: Registration
+    """The outputs of the registration to the template (``register``)"""
+    tpms: list[File]
+    """Tissue probability maps (``project_tpms``)"""
