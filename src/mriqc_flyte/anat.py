@@ -31,7 +31,7 @@ from templateflow.api import get as get_template
 
 from mriqc_flyte._helpers import localize, new_workdir, run_interface, upload
 from mriqc_flyte.env import anat_env
-from mriqc_flyte.models import AirMasks, QI2, HeadMask, Normalization, Registration
+from mriqc_flyte.models import QI2, AirMasks, HeadMask, Normalization, Registration
 from mriqc_flyte.settings import AnatSettings
 
 
