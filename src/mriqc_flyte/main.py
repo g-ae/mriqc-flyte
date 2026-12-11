@@ -32,20 +32,24 @@ from mriqc_flyte.models import AnatInput, anat_input_from_path
 ANAT_QUERY = {
     "datatype": "anat",
     "suffix": ["T1w", "T2w"],
-    "extension": ["nii.gz"],
-    "part": None,
+    "extension": [".nii", ".nii.gz"],
+    "part": ["mag", None],
 }
 
 
 def collect_inputs(bids_root: str | Path) -> list[AnatInput]:
     """Build an ``AnatInput`` for each scan of the dataset at ``bids_root`` that MRIQC takes.
 
-    Searches with the ``ANAT_QUERY`` parameters:
-        ``T1w`` and ``T2w`` ``nii.gz`` files from ``anat`` datatype only
-    This port only handles ``T1w`` and ``T2w`` images so FLAIR scans are left out
+    One layout for the whole dataset, indexed without the BIDS validator as MRIQC does. The
+    query (``ANAT_QUERY``) is MRIQC's for T1w and T2w: either NIfTI extension, and magnitude
+    images only (``part-mag`` or no ``part``). This port handles T1w and T2w only, so FLAIR
+    scans are left out. The scans come sorted by path.
     """
     root = Path(bids_root)
-    layout = BIDSLayout(root)
+    layout = BIDSLayout(root, validate=False)
     paths = sorted(layout.get(return_type="file", **ANAT_QUERY))
-    # anat_input_from_path() wants the path relative to root, and the layout
-    return [anat_input_from_path(root, path, layout) for path in paths]
+    # pybids returns absolute paths; anat_input_from_path() wants them relative to the root
+    return [
+        anat_input_from_path(root, str(Path(path).relative_to(layout.root)), layout)
+        for path in paths
+    ]
