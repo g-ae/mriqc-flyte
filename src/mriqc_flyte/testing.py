@@ -66,6 +66,9 @@ TOLERANCES = {
     # 3dFWHMx writes its estimates as text with six significant digits, and the port reads the
     # same text: both baseline runs give identical values, so they match exactly
     "fwhm": {"rtol": 0.0},
+    # seeded, the labels and posteriors are the baseline's in the dev container
+    # the margin is for another ANTs build.
+    "atropos": {"rtol": 1e-6, "atol": 1e-6, "dice": 0.999},
     # AirMask workflow is deterministic (numpy and scipy only, seeded)
     # Exact match expected in dev container
     "air_masks": {"dice": 1.0},
