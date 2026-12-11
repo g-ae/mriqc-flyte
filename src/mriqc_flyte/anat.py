@@ -251,15 +251,19 @@ async def head_mask(corrected: File, mask: File, tpms: list[File], seed: int | N
 
 
 def segment_tissues_impl(in_file, mask, tpms, nthreads, seeded: bool, cwd) -> dict:
-    """
-    Setup a workflow for brain tissue segmentation.
+    """Segment the brain into CSF (1), GM (2) and WM (3) with Atropos (MRIQC's ``segmentation``).
+
+    The tissue maps are copied to ``priors_01.nii.gz`` to ``priors_03.nii.gz``, in the order of
+    ``tpms`` (CSF, GM, WM): Atropos expands ``priors_%02d.nii.gz``, and the number is the label.
+    With ``seeded``, Atropos uses its constant seed instead of the clock, as MRIQC does with a
+    random seed (Atropos ignores ``ANTS_RANDOM_SEED``). Returns the label map as ``segm`` and
+    the posteriors, in label order, as ``pvms``.
     """
     from nipype.interfaces.ants import Atropos
 
-    # copy maps to priors_%02d.nii.gz in cwd
-    for i in range(len(tpms)):
-        # expecting tpm extension to be .nii.gz
-        shutil.copyfile(tpms[i], Path(cwd) / f"priors_{(i + 1):02d}.nii.gz")
+    # The number in the name is the label; the maps from project_tpms are .nii.gz
+    for label, tpm in enumerate(tpms, start=1):
+        shutil.copyfile(tpm, Path(cwd) / f"priors_{label:02d}.nii.gz")
 
     output = run_interface(
         Atropos(
@@ -287,9 +291,7 @@ def segment_tissues_impl(in_file, mask, tpms, nthreads, seeded: bool, cwd) -> di
 async def segment_tissues(
     denoised: File, mask: File, tpms: list[File], nthreads: int, seeded: bool
 ) -> Segmentation:
-    """
-    Setup a workflow for brain tissue segmentation.
-    """
+    """Segment the denoised image within the brain mask, with the tissue maps as priors."""
     denoised, mask, tpms = await localize(denoised, mask, tpms)
     cwd = new_workdir(tempfile.gettempdir(), "segment_tissues")
 
