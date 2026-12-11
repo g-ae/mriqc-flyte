@@ -1,0 +1,146 @@
+# emacs: -*- mode: python; py-indent-offset: 4; indent-tabs-mode: nil -*-
+# vi: set ft=python sts=4 ts=4 sw=4 et:
+#
+# Copyright The NiPreps Developers <nipreps@gmail.com>
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+#
+# We support and encourage derived works from this project, please read
+# about our expectations at
+#
+#     https://www.nipreps.org/community/licensing/
+#
+"""Script that reads MRIQC's table from the baseline and the port's,
+and prints a Markdown table with one row per IQM: run-1's value, the port's
+and the relative difference of the port and of run-2 to run-1, and whether the
+port matches the baseline exactly."""
+
+import json
+import os
+from pathlib import Path
+
+import pandas as pd
+
+from mriqc_flyte.testing import compare_iqms
+
+DIR_PATH = os.path.dirname(Path(__file__).resolve())
+BASE_TEST_FILE = "sub-50137_T1w+iqms.parquet"
+
+
+def get_json_from_parquet_path(path: str | Path) -> str:
+    """
+    Takes the Parquet IQM file and returns the JSON's path.
+    Simply removes .parquet and adds .json
+
+    Input path must end with .parquet
+    """
+
+    path = str(path)
+
+    assert path.endswith(".parquet"), "read_iqms's input must be a Parquet file"
+
+    return path[: len(path) - 8] + ".json"
+
+
+def read_iqms(path: str | Path) -> dict[str, float]:
+    """
+    Reads the IQMs given at ``path `` and returns the Parquet's data
+
+    Expects ``path`` to be the Parquet file's path.
+    """
+
+    assert str(path).endswith(".parquet"), "read_iqms's input must be a Parquet file"
+
+    return pd.read_parquet(path).T.to_dict()[0]
+
+
+def dataframe_to_markdown_table(df: pd.DataFrame) -> str:
+    """
+    Takes a pandas DataFrame, and creates a Markdown table row by row,
+    returns the Markdown table as a string.
+    """
+
+    # column names
+    markdown_string = "|"
+    for column in df.columns:
+        markdown_string += column + "|"
+
+    # column/value separation (|---|)
+    markdown_string += "\n|"
+    for column in df.columns:
+        markdown_string += "---|"
+
+    # rows
+    for _, row in df.iterrows():
+        markdown_string += "\n|"
+        for column in df.columns:
+            markdown_string += str(row[column]) + "|"
+
+    return markdown_string
+
+
+def make_parity_table(
+    run_1_parquet_path=f"/baseline/run-1/out/sub-50137/anat/{BASE_TEST_FILE}",
+    run_2_parquet_path=f"/baseline/run-2/out/sub-50137/anat/{BASE_TEST_FILE}",
+    port_parquet_path=str(
+        Path(DIR_PATH).parent / "docs" / "parity-smri" / BASE_TEST_FILE
+    ),
+):
+    run_1_data = read_iqms(run_1_parquet_path)
+    run_2_data = read_iqms(run_2_parquet_path)
+    port_data = read_iqms(port_parquet_path)
+
+    sidecar_path = get_json_from_parquet_path(port_parquet_path)
+
+    with open(sidecar_path) as f:
+        sidecar = json.load(f)
+
+    metrics = [x["name"] for x in sidecar["columns"]]
+
+    comparison_run_1_port = compare_iqms(run_1_data, port_data).values()
+    comparison_run_1_run_2 = compare_iqms(run_1_data, run_2_data).values()
+
+    out_file = pd.DataFrame(
+        data={
+            "metric": metrics,
+            "run-1's value": run_1_data.values(),
+            "port's value": port_data.values(),
+            "relative diff of port to run-1": comparison_run_1_port,
+            "relative diff of run-2 to run-1": comparison_run_1_run_2,
+        },
+    )
+
+    md_table = dataframe_to_markdown_table(out_file)
+    matches = max(comparison_run_1_port) == 0.0
+
+    # output
+    print("# mriqc-flyte parity table")
+    print("## IQMs paths:")
+    print(f"- run_1 : `{run_1_parquet_path}`")
+    print(f"- run_2 : `{run_2_parquet_path}`")
+    print(f"- port : `{port_parquet_path}`")
+    print("## Port IQM metadata")
+    print("```json")
+    print(sidecar["bids_meta"])
+    print("```")
+    print("## Parity table")
+    print(md_table)
+    print("## Port match")
+    print(
+        f'**mriqc-flyte** port **{"matches" if matches else "does not match"}** baseline with a maximum'
+        + f' "relative diff of port to run-1" of **{max(comparison_run_1_port)}**'
+    )
+
+
+if __name__ == "__main__":
+    make_parity_table()
