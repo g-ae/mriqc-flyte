@@ -399,3 +399,44 @@ async def spatial_normalization(
         xfm=registration,
         tpms=applied_transforms,
     )
+
+
+def harmonize_impl(in_file, brain_mask, wm_pvm, cwd) -> dict:
+    """
+    Rescale the bias-corrected image so that the median intensity of the white matter is 1000.
+
+    ``wm_pvm`` is the white-matter partial-volume map.
+
+    Return the output from MRIQC's ``Harmonize`` interface
+    """
+    from mriqc.interfaces import Harmonize
+
+    outputs = run_interface(
+        Harmonize(),
+        cwd=cwd,
+        in_file=in_file,
+        brain_mask=brain_mask,
+        wm_mask=wm_pvm,
+    )
+
+    return outputs
+
+
+@anat_env.task
+async def harmonize(in_file: File, seg: Segmentation, brain_mask: File) -> File:
+    """
+    Rescale the bias-corrected image so that the median intensity of the white matter is 1000.
+
+    The white-matter map is the last of the segmentation's three maps (CSF, GM, WM), as in MRIQC.
+    """
+    in_file, wm_pvm, brain_mask = await localize(in_file, seg.pvms[2], brain_mask)
+    cwd = new_workdir(tempfile.gettempdir(), "harmonize")
+
+    outputs = harmonize_impl(
+        in_file=in_file,
+        brain_mask=brain_mask,
+        wm_pvm=wm_pvm,
+        cwd=cwd,
+    )
+
+    return await upload(outputs["out_file"])
