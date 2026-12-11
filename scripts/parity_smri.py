@@ -25,6 +25,7 @@ and prints a Markdown table with one row per IQM: run-1's value, the port's
 and the relative difference of the port and of run-2 to run-1, and whether the
 port matches the baseline exactly."""
 
+import argparse
 import json
 import os
 from pathlib import Path
@@ -77,7 +78,7 @@ def dataframe_to_markdown_table(df: pd.DataFrame) -> str:
 
     # column/value separation (|---|)
     markdown_string += "\n|"
-    for column in df.columns:
+    for _column in df.columns:
         markdown_string += "---|"
 
     # rows
@@ -90,11 +91,9 @@ def dataframe_to_markdown_table(df: pd.DataFrame) -> str:
 
 
 def make_parity_table(
-    run_1_parquet_path=f"/baseline/run-1/out/sub-50137/anat/{BASE_TEST_FILE}",
-    run_2_parquet_path=f"/baseline/run-2/out/sub-50137/anat/{BASE_TEST_FILE}",
-    port_parquet_path=str(
-        Path(DIR_PATH).parent / "docs" / "parity-smri" / BASE_TEST_FILE
-    ),
+    run_1_parquet_path: str,
+    run_2_parquet_path: str,
+    port_parquet_path: str,
 ):
     run_1_data = read_iqms(run_1_parquet_path)
     run_2_data = read_iqms(run_2_parquet_path)
@@ -126,8 +125,8 @@ def make_parity_table(
     # output
     print("# mriqc-flyte parity table")
     print("## IQMs paths:")
-    print(f"- run_1 : `{run_1_parquet_path}`")
-    print(f"- run_2 : `{run_2_parquet_path}`")
+    print(f"- run-1 : `{run_1_parquet_path}`")
+    print(f"- run-2 : `{run_2_parquet_path}`")
     print(f"- port : `{port_parquet_path}`")
     print("## Port IQM metadata")
     print("```json")
@@ -137,10 +136,38 @@ def make_parity_table(
     print(md_table)
     print("## Port match")
     print(
-        f'**mriqc-flyte** port **{"matches" if matches else "does not match"}** baseline with a maximum'
-        + f' "relative diff of port to run-1" of **{max(comparison_run_1_port)}**'
+        f"**mriqc-flyte** port **{'matches' if matches else 'does not match'}** baseline "
+        + f' "with a maximum relative diff of port to run-1" of **{max(comparison_run_1_port)}**'
     )
 
 
 if __name__ == "__main__":
-    make_parity_table()
+    parser = argparse.ArgumentParser("parity_smri")
+    parser.add_argument(
+        "--run-1",
+        help="Path to the IQM Parquet file of run-1",
+        type=str,
+        default=f"/baseline/run-1/out/sub-50137/anat/{BASE_TEST_FILE}",
+        required=False,
+    )
+    parser.add_argument(
+        "--run-2",
+        help="Path to the IQM Parquet file of run-2",
+        type=str,
+        default=f"/baseline/run-2/out/sub-50137/anat/{BASE_TEST_FILE}",
+        required=False,
+    )
+    parser.add_argument(
+        "--port",
+        help="Path to the IQM Parquet file of this port",
+        type=str,
+        default=str(Path(DIR_PATH).parent / "docs" / "parity-smri" / BASE_TEST_FILE),
+        required=False,
+    )
+    args = parser.parse_args()
+
+    make_parity_table(
+        run_1_parquet_path=args.run_1,
+        run_2_parquet_path=args.run_2,
+        port_parquet_path=args.port,
+    )
