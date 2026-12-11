@@ -94,17 +94,20 @@ def make_parity_table(
     run_1_parquet_path: str,
     run_2_parquet_path: str,
     port_parquet_path: str,
-):
+) -> str:
     run_1_data = read_iqms(run_1_parquet_path)
     run_2_data = read_iqms(run_2_parquet_path)
     port_data = read_iqms(port_parquet_path)
 
     sidecar_path = get_json_from_parquet_path(port_parquet_path)
 
-    with open(sidecar_path) as f:
-        sidecar = json.load(f)
+    try:
+        with open(sidecar_path) as f:
+            sidecar = json.load(f)
+    except FileNotFoundError:
+        sidecar = ""
 
-    metrics = [x["name"] for x in sidecar["columns"]]
+    metrics = run_1_data.keys()
 
     comparison_run_1_port = compare_iqms(run_1_data, port_data).values()
     comparison_run_1_run_2 = compare_iqms(run_1_data, run_2_data).values()
@@ -123,22 +126,25 @@ def make_parity_table(
     matches = max(comparison_run_1_port) == 0.0
 
     # output
-    print("# mriqc-flyte parity table")
-    print("## IQMs paths:")
-    print(f"- run-1 : `{run_1_parquet_path}`")
-    print(f"- run-2 : `{run_2_parquet_path}`")
-    print(f"- port : `{port_parquet_path}`")
-    print("## Port IQM metadata")
-    print("```json")
-    print(sidecar["bids_meta"])
-    print("```")
-    print("## Parity table")
-    print(md_table)
-    print("## Port match")
-    print(
+    output = "# mriqc-flyte parity table\n"
+    output += "## IQMs paths:\n"
+    output += f"- run-1 : `{run_1_parquet_path}`\n"
+    output += f"- run-2 : `{run_2_parquet_path}`\n"
+    output += f"- port : `{port_parquet_path}`\n"
+    output += "## Port IQM metadata\n"
+    output += "```json\n"
+    output += sidecar if sidecar == "" else json.dumps(sidecar["bids_meta"], indent=4)
+    output += "\n```\n"
+    output += "## Parity table\n"
+    output += md_table
+    output += "\n## Port match\n"
+    output += (
         f"**mriqc-flyte** port **{'matches' if matches else 'does not match'}** baseline "
-        + f' "with a maximum relative diff of port to run-1" of **{max(comparison_run_1_port)}**'
+        + f' "with a maximum relative diff of port to run-1" of **{max(comparison_run_1_port)}**\n'
     )
+
+    print(output)
+    return output
 
 
 if __name__ == "__main__":
