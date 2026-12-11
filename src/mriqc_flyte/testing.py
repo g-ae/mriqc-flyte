@@ -67,6 +67,9 @@ TOLERANCES = {
     # It fits 300,000 voxels drawn at random from the hat, so it is exact only because MRIQC
     # seeds numpy before drawing them (other seeds move it by up to 4% on the test T1w)
     "qi2": {"abs": 0.0},
+    # AirMask workflow is deterministic (numpy and scipy only, seeded)
+    # Exact match expected in dev container
+    "air_masks": {"dice": 1.0},
 }
 
 
