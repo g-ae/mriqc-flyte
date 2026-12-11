@@ -123,10 +123,9 @@ class HeadMask:
 
 @dataclass(frozen=True)
 class QI2:
-    """The outputs of the ComputeQI2 node (``compute_qi2``)"""
+    """The outputs of ``compute_qi2`` (MRIQC's ``ComputeQI2`` node)."""
 
     qi2: float
-    """IQM of how well a theoretical noise distribution fits the
-background intensities"""
+    """How well a theoretical noise distribution fits the background intensities."""
     plot: File
-    """SVG plot"""
+    """The plot of the fit (``qi2_plot.svg``), or MRIQC's placeholder ``error.svg``."""
