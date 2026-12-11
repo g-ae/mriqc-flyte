@@ -106,12 +106,21 @@ def test_spatial_normalization_wiring(tmp_path, monkeypatch):
 
     corrected = file("corrected.nii.gz")
     mask = file("mask.nii.gz")
-    settings = AnatSettings(synthstrip_model="model.pt")
+    # Not the defaults: a value hard-coded in the task, or a setting passed to the wrong
+    # argument, then fails the test
+    settings = AnatSettings(
+        synthstrip_model="model.pt",
+        template_id="MNI152NLin6Asym",
+        omp_nthreads=3,
+        ants_float=True,
+        debug=True,
+        random_seed=42,
+    )
     out = flyte.run(
         spatial_normalization,
         corrected=corrected,
         mask=mask,
-        modality="T1w",
+        modality="T2w",
         settings=settings,
     ).outputs()[0]
 
@@ -119,7 +128,7 @@ def test_spatial_normalization_wiring(tmp_path, monkeypatch):
     assert calls["register"]["moving_mask"].path == mask.path
     assert calls["register"]["template_id"] == settings.template_id
     assert calls["register"]["seed"] == settings.ants_seed
-    assert calls["register"]["modality"] == "T1w"
+    assert calls["register"]["modality"] == "T2w"
     assert calls["register"]["flavor"] == settings.registration_flavor
     assert calls["register"]["nthreads"] == settings.omp_nthreads
     assert calls["register"]["ants_float"] == settings.ants_float
