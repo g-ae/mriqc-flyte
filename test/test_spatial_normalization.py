@@ -74,8 +74,8 @@ def test_spatial_normalization(baseline_settings):
         assert_images_close(
             baseline_tpm,
             out_tpm.path,
-            TOLERANCES["numpy"]["rtol"],
-            0,
+            rtol=TOLERANCES["project_tpms"]["rtol"],
+            atol=0,
         )
 
 
