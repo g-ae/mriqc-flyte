@@ -31,7 +31,7 @@ from templateflow.api import get as get_template
 
 from mriqc_flyte._helpers import localize, new_workdir, run_interface, upload
 from mriqc_flyte.env import anat_env
-from mriqc_flyte.models import AirMasks, HeadMask, Registration, Registration
+from mriqc_flyte.models import AirMasks, HeadMask, Normalization, Registration
 from mriqc_flyte.settings import AnatSettings
 
 
@@ -291,6 +291,7 @@ async def air_masks(conformed: File, head_mask: File, fwd_xfm: File) -> AirMasks
         air=await upload(out["air"]),
         art=await upload(out["art"]),
         rot=await upload(out["rot"]),
+    )
 
 
 @anat_env.task
