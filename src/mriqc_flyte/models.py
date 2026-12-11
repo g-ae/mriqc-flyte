@@ -122,6 +122,20 @@ class HeadMask:
 
 
 @dataclass(frozen=True)
+class AirMasks:
+    """The outputs of the AirMask workflow (``air_masks``)"""
+
+    hat: File
+    """Mask of air outside the head mask"""
+    air: File
+    """Mask of remaining voxels after artifacts"""
+    art: File
+    """Mask of voxels that are too bright to be noise"""
+    rot: File
+    """Output of RotationMask"""
+
+
+@dataclass(frozen=True)
 class Normalization:
     """The outputs of the SpatialNormalization workflow (``spatial_normalization``)"""
 

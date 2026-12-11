@@ -31,7 +31,7 @@ from templateflow.api import get as get_template
 
 from mriqc_flyte._helpers import localize, new_workdir, run_interface, upload
 from mriqc_flyte.env import anat_env
-from mriqc_flyte.models import HeadMask, Normalization, Registration
+from mriqc_flyte.models import AirMasks, HeadMask, Normalization, Registration
 from mriqc_flyte.settings import AnatSettings
 
 
@@ -241,6 +241,56 @@ async def head_mask(corrected: File, mask: File, tpms: list[File], seed: int | N
 
     return HeadMask(
         head_mask=await upload(out["head_mask"]), denoised=await upload(out["denoised"])
+    )
+
+
+def air_masks_impl(in_file, head_mask, fwd_xfm, cwd) -> dict:
+    """
+    Calculate air, artifacts and "hat" masks to evaluate noise in the background.
+
+    In MRIQC, ``synthstrip_wf``'s ``out_mask`` is connected to
+    ``AirMaskWorkflow.inputnode.in_mask``, but no node uses it,
+    so this port does not either.
+    """
+    from mriqc.interfaces import ArtifactMask, RotationMask
+
+    rotation_mask_output = run_interface(
+        RotationMask(),
+        in_file=in_file,
+        cwd=cwd,
+    )
+
+    artifact_mask_output = run_interface(
+        ArtifactMask(),
+        in_file=in_file,
+        head_mask=head_mask,
+        ind2std_xfm=fwd_xfm,
+        cwd=cwd,
+    )
+
+    return {
+        "hat": artifact_mask_output["out_hat_msk"],
+        "air": artifact_mask_output["out_air_msk"],
+        "art": artifact_mask_output["out_art_msk"],
+        "rot": rotation_mask_output["out_file"],
+    }
+
+
+@anat_env.task
+async def air_masks(conformed: File, head_mask: File, fwd_xfm: File) -> AirMasks:
+    """
+    Calculate air, artifacts and "hat" masks to evaluate noise in the background.
+    """
+    conformed, head_mask, fwd_xfm = await localize(conformed, head_mask, fwd_xfm)
+    cwd = new_workdir(tempfile.gettempdir(), "air_masks")
+
+    out = air_masks_impl(in_file=conformed, head_mask=head_mask, fwd_xfm=fwd_xfm, cwd=cwd)
+
+    return AirMasks(
+        hat=await upload(out["hat"]),
+        air=await upload(out["air"]),
+        art=await upload(out["art"]),
+        rot=await upload(out["rot"]),
     )
 
 
