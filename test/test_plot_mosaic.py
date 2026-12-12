@@ -22,15 +22,31 @@
 #
 """Test MRIQC's ``PlotMosaicZoomed`` and ``PlotMosaicNoise`` nodes."""
 
+import hashlib
+import re
 import xml.etree.ElementTree as ET
+from pathlib import Path
 
+import flyte
 import pytest
+from flyte.io import File
 
 from mriqc_flyte._helpers import new_workdir
+from mriqc_flyte.anat import anat_mosaics
 from mriqc_flyte.shared import plot_mosaic_impl
-from mriqc_flyte.testing import (
-    baseline_node,
-)
+from mriqc_flyte.testing import baseline_node
+
+
+def mosaic(svg: str) -> tuple[str, int, str]:
+    """The size of a mosaic, and the number and digest of its slices.
+
+    The size is the ``viewBox``: the baseline's SVGs have no ``width`` and ``height``. The
+    slices are the PNG images the SVG embeds.
+    """
+    data = Path(svg).read_bytes()
+    slices = re.findall(rb'image/png;base64,([^"]+)', data)
+    digest = hashlib.sha256(b"".join(slices)).hexdigest()
+    return ET.fromstring(data).get("viewBox"), len(slices), digest
 
 
 @pytest.mark.baseline
@@ -51,15 +67,7 @@ def test_plot_mosaic_zoomed(tmp_path):
         view=inputs["view"],
     )
 
-    out_root = ET.parse(out).getroot()
-
-    out_viewbox = out_root.get("viewBox")
-
-    baseline_root = ET.parse(baseline_zoomed["outputs"]["out_file"]).getroot()
-
-    baseline_viewbox = baseline_root.get("viewBox")
-
-    assert baseline_viewbox is not None and out_viewbox == baseline_viewbox
+    assert mosaic(out) == mosaic(baseline_zoomed["outputs"]["out_file"])
 
 
 @pytest.mark.baseline
@@ -69,7 +77,7 @@ def test_plot_mosaic_noise(tmp_path):
     # in_file = conformed
 
     inputs = baseline_noise["inputs"]
-    cwd = new_workdir(tmp_path, "PlotMosaicZoomed")
+    cwd = new_workdir(tmp_path, "PlotMosaicNoise")
     out = plot_mosaic_impl(
         in_file=inputs["in_file"],
         cwd=cwd,
@@ -78,12 +86,20 @@ def test_plot_mosaic_noise(tmp_path):
         view=inputs["view"],
     )
 
-    out_root = ET.parse(out).getroot()
+    assert mosaic(out) == mosaic(baseline_noise["outputs"]["out_file"])
 
-    out_viewbox = out_root.get("viewBox")
 
-    baseline_root = ET.parse(baseline_noise["outputs"]["out_file"]).getroot()
+@pytest.mark.baseline
+def test_anat_mosaics():
+    """The task draws each mosaic with the parameters of its MRIQC node."""
+    zoomed = baseline_node("run-1", "anat_report_wf", "PlotMosaicZoomed")
+    noise = baseline_node("run-1", "anat_report_wf", "PlotMosaicNoise")
 
-    baseline_viewbox = baseline_root.get("viewBox")
+    out = flyte.run(
+        anat_mosaics,
+        in_ras=File.from_local_sync(zoomed["inputs"]["in_file"]),
+        brainmask=File.from_local_sync(zoomed["inputs"]["bbox_mask_file"]),
+    ).outputs()[0]
 
-    assert baseline_viewbox is not None and out_viewbox == baseline_viewbox
+    assert mosaic(out.zoomed.path) == mosaic(zoomed["outputs"]["out_file"])
+    assert mosaic(out.background.path) == mosaic(noise["outputs"]["out_file"])
