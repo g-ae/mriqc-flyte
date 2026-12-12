@@ -45,11 +45,13 @@ from mriqc_flyte.models import (
     AnatInput,
     HeadMask,
     IQMFiles,
+    Mosaics,
     Normalization,
     Registration,
     Segmentation,
 )
 from mriqc_flyte.settings import AnatSettings
+from mriqc_flyte.shared import plot_mosaic_impl
 
 
 def conform_impl(in_file: str, cwd: str | Path) -> str:
@@ -556,3 +558,22 @@ async def harmonize(in_file: File, seg: Segmentation, brain_mask: File) -> File:
     )
 
     return await upload(outputs["out_file"])
+
+
+@anat_env.task
+async def anat_mosaics(in_ras: File, brainmask: File) -> Mosaics:
+    """
+    Create visual report with two mosaics (SVG figures of many slices side by side).
+
+    The PlotMosaic interface outputs a file named `mosaic.svg`, so run in a new work directory
+    each time.
+    """
+    in_ras, brainmask = await localize(in_ras, brainmask)
+
+    zoomed_cwd = new_workdir(tempfile.gettempdir(), "PlotMosaicZoomed")
+    zoomed = plot_mosaic_impl(in_file=in_ras, cwd=zoomed_cwd, bbox_mask=brainmask, cmap="Greys_r")
+
+    noise_cwd = new_workdir(tempfile.gettempdir(), "PlotMosaicNoise")
+    noise = plot_mosaic_impl(in_file=in_ras, cwd=noise_cwd, only_noise=True, cmap="viridis_r")
+
+    return Mosaics(zoomed=await upload(zoomed), background=await upload(noise))

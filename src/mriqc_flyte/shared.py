@@ -187,3 +187,19 @@ async def estimate_fwhm(in_file: File, mask: File) -> list[float]:
     out = estimate_fwhm_impl(in_file, mask, cwd)
 
     return out
+
+
+def plot_mosaic_impl(
+    in_file, cwd, bbox_mask=None, only_noise=None, cmap="Greys_r", view=None
+) -> str:
+    from nireports.interfaces import PlotMosaic
+
+    outputs = run_interface(
+        PlotMosaic(cmap=cmap),
+        cwd=cwd,
+        in_file=in_file,
+        bbox_mask_file=bbox_mask,
+        only_noise=only_noise,
+        view=view,
+    )
+    return outputs["out_file"]
