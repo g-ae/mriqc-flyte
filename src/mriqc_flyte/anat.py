@@ -703,7 +703,7 @@ async def anat_qc(anat: AnatInput, settings: AnatSettings) -> IQMFiles:
     one thread), the files are the baseline's. Without a seed, the IQMs can change from run to
     run.
     """
-    conformed = await conform(anat.in_file)
+    conformed = await conform(in_file=anat.in_file)
 
     skull = await skullstrip(
         in_file=conformed,
