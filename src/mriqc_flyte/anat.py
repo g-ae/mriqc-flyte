@@ -650,12 +650,14 @@ async def compute_iqms(
 ) -> IQMFiles:
     """Compute the IQMs and write the IQM files (MRIQC's ``ComputeIQMs`` sub-workflow).
 
-    ``estimate_fwhm``, ``compute_qi2`` and ``harmonize`` run in parallel as they only
-    need the task's inputs, then ``structural_measures`` runs independently because
-    it needs the other nodes' outputs.
+    ``estimate_fwhm``, ``compute_qi2`` and ``harmonize`` need only the task's inputs, so they
+    are gathered. ``structural_measures`` needs the FWHM and the harmonized image, and
+    ``write_iqms`` the IQMs and QI2, so they run after them.
 
-    In Flyte local mode, these nodes still run one after the other because ``asyncio``
-    execute tasks cooperatively on a single thread through the event loop.
+    On a cluster, each gathered task runs in its own container. In local mode, all tasks share
+    one thread, and each of these three blocks it until its program returns, so they run one
+    after the other (primer, section 6). That also keeps nipype's change of working directory
+    to one task at a time.
     """
     fwhm, qi2, harmonized = await asyncio.gather(
         estimate_fwhm(in_file=conformed, mask=skull.mask),
