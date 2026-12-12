@@ -67,6 +67,9 @@ TOLERANCES = {
     # It fits 300,000 voxels drawn at random from the hat, so it is exact only because MRIQC
     # seeds numpy before drawing them (other seeds move it by up to 4% on the test T1w)
     "qi2": {"abs": 0.0},
+    # 3dFWHMx writes its estimates as text with six significant digits, and the port reads the
+    # same text: both baseline runs give identical values, so they match exactly
+    "fwhm": {"rtol": 0.0},
     # seeded, the labels and posteriors are the baseline's in the dev container
     # the margin is for another ANTs build.
     "atropos": {"rtol": 1e-6, "atol": 1e-6, "dice": 0.999},
