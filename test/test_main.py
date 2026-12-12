@@ -25,11 +25,14 @@
 import json
 from pathlib import Path
 
+import flyte
 import nibabel as nb
 import numpy as np
 import pytest
+from flyte.io import File
 
-from mriqc_flyte.main import collect_inputs
+from mriqc_flyte.main import collect_inputs, iqm_relpaths, main
+from mriqc_flyte.models import IQMFiles, anat_input_from_path
 
 # What MRIQC takes from the dataset below, in the order collect_inputs() returns it
 TAKEN = [
@@ -83,4 +86,75 @@ def test_data_circle_tests():
         "sub-50152/anat/sub-50152_T1w.nii.gz",
         "sub-50785/anat/sub-50785_T1w.nii.gz",
         "sub-51187/anat/sub-51187_T1w.nii.gz",
+    ]
+
+
+@pytest.mark.parametrize(
+    ("bids_relpath", "stem"),
+    [
+        ("sub-01/anat/sub-01_T1w.nii.gz", "sub-01/anat/sub-01_T1w"),
+        ("sub-02/ses-1/anat/sub-02_ses-1_T1w.nii", "sub-02/ses-1/anat/sub-02_ses-1_T1w"),
+    ],
+)
+def test_iqm_relpaths(bids_relpath, stem):
+    """MRIQC replaces the whole extension, ``.nii.gz`` or ``.nii``."""
+    assert iqm_relpaths(bids_relpath) == (f"{stem}+iqms.parquet", f"{stem}+iqms.json")
+
+
+def test_main_copies(tmp_path, monkeypatch, baseline_settings):
+    """``main`` copies each scan's two files to where MRIQC writes them.
+
+    A stand-in replaces ``anat_qc``, so this runs on GitHub Actions. Each file holds its scan's
+    path, so a copy that lands on another scan's file shows.
+    """
+    root = tmp_path / "bids"
+    root.mkdir()
+    description = {"Name": "tiny", "BIDSVersion": "1.10.0"}
+    (root / "dataset_description.json").write_text(json.dumps(description))
+    relpaths = [
+        "sub-01/anat/sub-01_T1w.nii.gz",
+        "sub-02/ses-1/anat/sub-02_ses-1_T1w.nii",
+        "sub-02/ses-1/anat/sub-02_ses-1_T2w.nii",
+    ]
+    img = nb.Nifti1Image(np.zeros((4, 4, 4), dtype="uint8"), np.eye(4))
+    for relpath in relpaths:
+        (root / relpath).parent.mkdir(parents=True, exist_ok=True)
+        img.to_filename(root / relpath)
+
+    async def stand_in(anat, settings):
+        work = tmp_path / "work" / anat.bids_relpath
+        work.mkdir(parents=True)
+        (work / "table").write_text(f"{anat.bids_relpath} table")
+        (work / "sidecar").write_text(f"{anat.bids_relpath} sidecar")
+        return IQMFiles(
+            iqms=File.from_local_sync(str(work / "table")),
+            sidecar=File.from_local_sync(str(work / "sidecar")),
+        )
+
+    monkeypatch.setattr("mriqc_flyte.main.anat_qc", stand_in)
+    inputs = [anat_input_from_path(root, relpath) for relpath in relpaths]
+    flyte.run(main, inputs=inputs, settings=baseline_settings, output_dir=str(tmp_path / "out"))
+
+    for relpath in relpaths:
+        stem = tmp_path / "out" / relpath.split(".")[0]
+        assert Path(f"{stem}+iqms.parquet").read_text() == f"{relpath} table"
+        assert Path(f"{stem}+iqms.json").read_text() == f"{relpath} sidecar"
+
+
+@pytest.mark.binaries
+@pytest.mark.pipeline
+def test_main(baseline_settings, tmp_path):
+    """Two scans of ``data/circle-tests``: their four IQM files land where MRIQC writes them."""
+    root = Path("data/circle-tests").resolve()
+    if not root.is_dir():
+        pytest.skip("data/circle-tests not found")
+    inputs = collect_inputs(root)[:2]
+
+    flyte.run(main, inputs=inputs, settings=baseline_settings, output_dir=str(tmp_path))
+
+    assert sorted(str(p.relative_to(tmp_path)) for p in tmp_path.rglob("*") if p.is_file()) == [
+        "sub-50137/anat/sub-50137_T1w+iqms.json",
+        "sub-50137/anat/sub-50137_T1w+iqms.parquet",
+        "sub-50152/anat/sub-50152_T1w+iqms.json",
+        "sub-50152/anat/sub-50152_T1w+iqms.parquet",
     ]

@@ -183,3 +183,13 @@ class Reportlet:
     """Where the report expects the figure, under its ``reportlets/`` folder"""
     svg: File
     """The figure (SVG)"""
+
+
+@dataclass(frozen=True)
+class Mosaics:
+    """The outputs of the ``PlotMosaic`` interface nodes"""
+
+    zoomed: File
+    """Plot mosaic shows the brain, cropped to the bounding box of the brain mask"""
+    background: File
+    """Plot mosaic that stretches the contrast so that noise and artefacts become visible"""

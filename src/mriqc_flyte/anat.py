@@ -47,13 +47,14 @@ from mriqc_flyte.models import (
     AnatInput,
     HeadMask,
     IQMFiles,
+    Mosaics,
     Normalization,
     Registration,
     Segmentation,
     SkullStrip,
 )
 from mriqc_flyte.settings import AnatSettings
-from mriqc_flyte.shared import estimate_fwhm, skullstrip
+from mriqc_flyte.shared import estimate_fwhm, plot_mosaic_impl, skullstrip
 
 
 def conform_impl(in_file: str, cwd: str | Path) -> str:
@@ -747,3 +748,23 @@ async def anat_qc(anat: AnatInput, settings: AnatSettings) -> IQMFiles:
     )
 
     return iqmswf
+
+
+@anat_env.task
+async def anat_mosaics(in_ras: File, brainmask: File) -> Mosaics:
+    """Draw the two mosaics of the visual report (MRIQC's ``PlotMosaicZoomed`` and
+    ``PlotMosaicNoise``), with the parameters of those nodes.
+
+    The zoomed mosaic is cropped to the brain mask; the background one stretches the contrast
+    to show the noise in the air. ``PlotMosaic`` always names its output ``mosaic.svg``, so
+    each call runs in its own folder.
+    """
+    in_ras, brainmask = await localize(in_ras, brainmask)
+
+    zoomed_cwd = new_workdir(tempfile.gettempdir(), "PlotMosaicZoomed")
+    zoomed = plot_mosaic_impl(in_file=in_ras, cwd=zoomed_cwd, bbox_mask=brainmask, cmap="Greys_r")
+
+    noise_cwd = new_workdir(tempfile.gettempdir(), "PlotMosaicNoise")
+    noise = plot_mosaic_impl(in_file=in_ras, cwd=noise_cwd, only_noise=True, cmap="viridis_r")
+
+    return Mosaics(zoomed=await upload(zoomed), background=await upload(noise))

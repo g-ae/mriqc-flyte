@@ -1,0 +1,300 @@
+{
+  "bids_meta": {
+    "FileSize": 0.006247685290873051,
+    "FileSizeUnits": "GB",
+    "NumberOfVolumes": 1,
+    "dataset": "<unset>",
+    "datatype": "anat",
+    "extension": ".nii.gz",
+    "subject": "50137",
+    "suffix": "T1w"
+  },
+  "columns": [
+    {
+      "dtype": "float64",
+      "name": "cjv"
+    },
+    {
+      "dtype": "float64",
+      "name": "cnr"
+    },
+    {
+      "dtype": "float64",
+      "name": "efc"
+    },
+    {
+      "dtype": "float64",
+      "name": "fber"
+    },
+    {
+      "dtype": "float64",
+      "name": "fwhm_avg"
+    },
+    {
+      "dtype": "float64",
+      "name": "fwhm_x"
+    },
+    {
+      "dtype": "float64",
+      "name": "fwhm_y"
+    },
+    {
+      "dtype": "float64",
+      "name": "fwhm_z"
+    },
+    {
+      "dtype": "float64",
+      "name": "icvs_csf"
+    },
+    {
+      "dtype": "float64",
+      "name": "icvs_gm"
+    },
+    {
+      "dtype": "float64",
+      "name": "icvs_wm"
+    },
+    {
+      "dtype": "float64",
+      "name": "inu_med"
+    },
+    {
+      "dtype": "float64",
+      "name": "inu_range"
+    },
+    {
+      "dtype": "float64",
+      "name": "qi_1"
+    },
+    {
+      "dtype": "float64",
+      "name": "qi_2"
+    },
+    {
+      "dtype": "float64",
+      "name": "rpve_csf"
+    },
+    {
+      "dtype": "float64",
+      "name": "rpve_gm"
+    },
+    {
+      "dtype": "float64",
+      "name": "rpve_wm"
+    },
+    {
+      "dtype": "int64",
+      "name": "size_x"
+    },
+    {
+      "dtype": "int64",
+      "name": "size_y"
+    },
+    {
+      "dtype": "int64",
+      "name": "size_z"
+    },
+    {
+      "dtype": "float64",
+      "name": "snr_csf"
+    },
+    {
+      "dtype": "float64",
+      "name": "snr_gm"
+    },
+    {
+      "dtype": "float64",
+      "name": "snr_total"
+    },
+    {
+      "dtype": "float64",
+      "name": "snr_wm"
+    },
+    {
+      "dtype": "float64",
+      "name": "snrd_csf"
+    },
+    {
+      "dtype": "float64",
+      "name": "snrd_gm"
+    },
+    {
+      "dtype": "float64",
+      "name": "snrd_total"
+    },
+    {
+      "dtype": "float64",
+      "name": "snrd_wm"
+    },
+    {
+      "dtype": "float64",
+      "name": "spacing_x"
+    },
+    {
+      "dtype": "float64",
+      "name": "spacing_y"
+    },
+    {
+      "dtype": "float64",
+      "name": "spacing_z"
+    },
+    {
+      "dtype": "float64",
+      "name": "summary_bg_k"
+    },
+    {
+      "dtype": "float64",
+      "name": "summary_bg_mad"
+    },
+    {
+      "dtype": "float64",
+      "name": "summary_bg_mean"
+    },
+    {
+      "dtype": "float64",
+      "name": "summary_bg_median"
+    },
+    {
+      "dtype": "float64",
+      "name": "summary_bg_n"
+    },
+    {
+      "dtype": "float64",
+      "name": "summary_bg_p05"
+    },
+    {
+      "dtype": "float64",
+      "name": "summary_bg_p95"
+    },
+    {
+      "dtype": "float64",
+      "name": "summary_bg_stdv"
+    },
+    {
+      "dtype": "float64",
+      "name": "summary_csf_k"
+    },
+    {
+      "dtype": "float64",
+      "name": "summary_csf_mad"
+    },
+    {
+      "dtype": "float64",
+      "name": "summary_csf_mean"
+    },
+    {
+      "dtype": "float64",
+      "name": "summary_csf_median"
+    },
+    {
+      "dtype": "float64",
+      "name": "summary_csf_n"
+    },
+    {
+      "dtype": "float64",
+      "name": "summary_csf_p05"
+    },
+    {
+      "dtype": "float64",
+      "name": "summary_csf_p95"
+    },
+    {
+      "dtype": "float64",
+      "name": "summary_csf_stdv"
+    },
+    {
+      "dtype": "float64",
+      "name": "summary_gm_k"
+    },
+    {
+      "dtype": "float64",
+      "name": "summary_gm_mad"
+    },
+    {
+      "dtype": "float64",
+      "name": "summary_gm_mean"
+    },
+    {
+      "dtype": "float64",
+      "name": "summary_gm_median"
+    },
+    {
+      "dtype": "float64",
+      "name": "summary_gm_n"
+    },
+    {
+      "dtype": "float64",
+      "name": "summary_gm_p05"
+    },
+    {
+      "dtype": "float64",
+      "name": "summary_gm_p95"
+    },
+    {
+      "dtype": "float64",
+      "name": "summary_gm_stdv"
+    },
+    {
+      "dtype": "float64",
+      "name": "summary_wm_k"
+    },
+    {
+      "dtype": "float64",
+      "name": "summary_wm_mad"
+    },
+    {
+      "dtype": "float64",
+      "name": "summary_wm_mean"
+    },
+    {
+      "dtype": "float64",
+      "name": "summary_wm_median"
+    },
+    {
+      "dtype": "float64",
+      "name": "summary_wm_n"
+    },
+    {
+      "dtype": "float64",
+      "name": "summary_wm_p05"
+    },
+    {
+      "dtype": "float64",
+      "name": "summary_wm_p95"
+    },
+    {
+      "dtype": "float64",
+      "name": "summary_wm_stdv"
+    },
+    {
+      "dtype": "float64",
+      "name": "tpm_overlap_csf"
+    },
+    {
+      "dtype": "float64",
+      "name": "tpm_overlap_gm"
+    },
+    {
+      "dtype": "float64",
+      "name": "tpm_overlap_wm"
+    },
+    {
+      "dtype": "float64",
+      "name": "wm2max"
+    }
+  ],
+  "modality": "T1w",
+  "mriqc_version": "26.1.0",
+  "provenance": {
+    "md5sum": "57cd35190da3c813a3c3dadccd8a4ad7",
+    "settings": {
+      "testing": false
+    },
+    "software": "mriqc",
+    "version": "26.1.0",
+    "warnings": {
+      "large_rot_frame": true,
+      "small_air_mask": false
+    }
+  }
+}
