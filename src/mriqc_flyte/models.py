@@ -193,3 +193,9 @@ class Mosaics:
     """Plot mosaic shows the brain, cropped to the bounding box of the brain mask"""
     background: File
     """Plot mosaic that stretches the contrast so that noise and artefacts become visible"""
+
+
+@dataclass(frozen=True)
+class AnatQC:
+    iqms: File
+    reportlets: list[Reportlet]

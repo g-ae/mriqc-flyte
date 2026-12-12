@@ -50,11 +50,17 @@ from mriqc_flyte.models import (
     Mosaics,
     Normalization,
     Registration,
+    Reportlet,
     Segmentation,
     SkullStrip,
 )
 from mriqc_flyte.settings import AnatSettings
-from mriqc_flyte.shared import estimate_fwhm, plot_mosaic_impl, skullstrip
+from mriqc_flyte.shared import (
+    estimate_fwhm,
+    plot_mosaic_impl,
+    skullstrip,
+    write_reportlet,
+)
 
 
 def conform_impl(in_file: str, cwd: str | Path) -> str:
@@ -768,3 +774,26 @@ async def anat_mosaics(in_ras: File, brainmask: File) -> Mosaics:
     noise = plot_mosaic_impl(in_file=in_ras, cwd=noise_cwd, only_noise=True, cmap="viridis_r")
 
     return Mosaics(zoomed=await upload(zoomed), background=await upload(noise))
+
+
+@anat_env.task
+async def anat_report(
+    anat: AnatInput, in_ras: File, brainmask: File, settings: AnatSettings
+) -> list[Reportlet]:
+    """ """
+    mosaics = await anat_mosaics(in_ras, brainmask)
+
+    zoomed, noise = await asyncio.gather(
+        write_reportlet(
+            svg=mosaics.zoomed,
+            bids_relpath=anat.bids_relpath,
+            desc="zoomed",
+        ),
+        write_reportlet(
+            svg=mosaics.background,
+            bids_relpath=anat.bids_relpath,
+            desc="background",
+        ),
+    )
+
+    return [zoomed, noise]
