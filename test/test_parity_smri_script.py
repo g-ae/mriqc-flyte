@@ -22,10 +22,13 @@
 #
 """Tests for the parity sMRI script"""
 
+import os
+import re
 import sys
 from pathlib import Path
 
 import pandas as pd
+import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 
@@ -59,6 +62,35 @@ def test_parity_smri_not_matching(tmp_path):
     md = make_parity_table(parquet_path1, parquet_path1, parquet_path2)
 
     assert "port **does not match** baseline" in md
+
+
+@pytest.mark.baseline
+def test_parity_smri_baseline():
+    baseline = Path(os.getenv("MRIQC_FLYTE_BASELINE"))
+    docs = Path(__file__).resolve().parent.parent / "docs"
+    FILENAME = "sub-50137_T1w+iqms.parquet"
+    md = make_parity_table(
+        run_1_parquet_path=baseline / "run-1" / "out" / "sub-50137" / "anat" / FILENAME,
+        run_2_parquet_path=baseline / "run-2" / "out" / "sub-50137" / "anat" / FILENAME,
+        port_parquet_path=docs / "parity-smri" / FILENAME,
+    )
+
+    assert "|---|---|" in md
+    assert "|run-1's value|port's value|" in md
+    assert "|wm2max|" in md
+
+    # match first | to last | in file
+    table = r"\|.+\|"
+    regex_results = re.findall(table, md, re.DOTALL)
+
+    assert len(regex_results) == 1
+
+    parity_table = regex_results[0]
+
+    page = (docs / "parity-smri.md").read_text()
+    # name the rows that differ, so that a failure says what to update
+    stale = [row for row in parity_table.splitlines() if row not in page.splitlines()]
+    assert parity_table in page, f"rerun scripts/parity_smri.py and paste its table: {stale}"
 
 
 def table_rows(md: str) -> dict[str, list[str]]:
