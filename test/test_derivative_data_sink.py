@@ -33,24 +33,39 @@ from mriqc_flyte.testing import baseline_node
 
 @pytest.mark.baseline
 def test_derivative_data_sink_zoomed(tmp_path):
-    baseline_zoomed = baseline_node("run-1", "anat_report_wf", "PlotMosaicZoomed")
-
-    # in_file = conformed
-    # bxbox_mask_file = synthstrip's brain_mask
-
-    baseline_file = baseline_zoomed["outputs"]["out_file"]
+    """The baseline's zoomed mosaic gets the path and the bytes of MRIQC's copy."""
+    mosaic = baseline_node("run-1", "anat_report_wf", "PlotMosaicZoomed")["outputs"]["out_file"]
     cwd = new_workdir(tmp_path, "reportlets")
     out = reportlet_impl(
-        in_file=baseline_file,
+        in_file=mosaic,
         bids_relpath="sub-50137/anat/sub-50137_T1w.nii.gz",
         desc="zoomed",
         cwd=cwd,
     )
 
-    baseline_reportlet = baseline_node("run-1", "anat_report_wf", "ds_report_zoomed")
-    expected_out = baseline_reportlet["outputs"]["_traits_cache_out_file"][0]
+    sink = baseline_node("run-1", "anat_report_wf", "ds_report_zoomed")
+    expected = Path(sink["outputs"]["_traits_cache_out_file"][0])
+    # sub-50137/figures/sub-50137_desc-zoomed_T1w.svg
+    assert out == str(expected.relative_to(sink["inputs"]["base_directory"]))
+    assert (Path(cwd) / "reportlets" / out).read_bytes() == expected.read_bytes()
 
-    # assert out relpath is in expected one
-    assert out in expected_out
-    # assert copy is byte-identical
-    assert (Path(cwd) / "reportlets" / out).read_bytes() == Path(expected_out).read_bytes()
+
+def test_write_reportlet(tmp_path):
+    """The task passes the entities to the sink and returns the sink's copy, with its path.
+
+    It needs neither the baseline nor the binaries, so it runs on GitHub Actions.
+    """
+    svg = tmp_path / "mosaic.svg"
+    svg.write_text("<svg/>")
+
+    out = flyte.run(
+        write_reportlet,
+        svg=File.from_local_sync(str(svg)),
+        bids_relpath="sub-01/dwi/sub-01_dwi.nii.gz",
+        desc="heatmap",
+        entities={"bval": "1000"},
+    ).outputs()[0]
+
+    assert out.relpath == "sub-01/figures/sub-01_desc-heatmap_bval-1000_dwi.svg"
+    assert Path(out.svg.path).as_posix().endswith(f"/reportlets/{out.relpath}")
+    assert Path(out.svg.path).read_text() == "<svg/>"
