@@ -596,7 +596,6 @@ def structural_measures_impl(
         in_fwhm=fwhm,
     )
 
-    print(outputs)
     # Flyte refuses numpy numbers. numpy's integers are numbers.Integral, its floats are not
     return {
         key: int(value) if isinstance(value, Integral) else value
