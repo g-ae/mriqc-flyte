@@ -116,23 +116,25 @@ def make_parity_table(
     except FileNotFoundError:
         sidecar = ""
 
-    metrics = run_1_data.keys()
-
-    comparison_run_1_port = compare_iqms(run_1_data, port_data).values()
-    comparison_run_1_run_2 = compare_iqms(run_1_data, run_2_data).values()
+    metrics = list(run_1_data)
+    # compare_iqms() returns its IQMs in no fixed order, so each row looks its IQM up by name
+    port_diffs = compare_iqms(run_1_data, port_data)
+    run_2_diffs = compare_iqms(run_1_data, run_2_data)
 
     out_file = pd.DataFrame(
         data={
             "metric": metrics,
-            "run-1's value": run_1_data.values(),
-            "port's value": port_data.values(),
-            "relative diff of port to run-1": comparison_run_1_port,
-            "relative diff of run-2 to run-1": comparison_run_1_run_2,
+            "run-1's value": [run_1_data[m] for m in metrics],
+            "port's value": [port_data.get(m) for m in metrics],
+            "relative diff of port to run-1": [port_diffs.get(m) for m in metrics],
+            "relative diff of run-2 to run-1": [run_2_diffs.get(m) for m in metrics],
+            # an IQM the port lacks has no difference, so it does not match
+            "port matches": [port_diffs.get(m) == 0.0 for m in metrics],
         },
     )
 
     md_table = dataframe_to_markdown_table(out_file)
-    matches = max(comparison_run_1_port) == 0.0
+    matches = all(out_file["port matches"])
 
     # output
     output = "# mriqc-flyte parity table\n"
@@ -149,7 +151,7 @@ def make_parity_table(
     output += "\n## Port match\n"
     output += (
         f"**mriqc-flyte** port **{'matches' if matches else 'does not match'}** baseline "
-        + f' "with a maximum relative diff of port to run-1" of **{max(comparison_run_1_port)}**\n'
+        + f"(largest relative difference to run-1: **{max(port_diffs.values())}**)\n"
     )
 
     print(output)
