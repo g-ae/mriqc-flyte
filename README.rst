@@ -109,6 +109,10 @@ Create a script (for example ``run_smri.py``) that collects all needed inputs an
    flyte.init()
 
    inputs = collect_inputs("/data")
+
+   # run only on test subject
+   inputs = [i for i in inputs if i.entities["subject"] == "50137"]
+
    settings = AnatSettings(
       synthstrip_model="/opt/freesurfer/models/synthstrip.1.pt",
       random_seed=42
