@@ -190,8 +190,20 @@ async def estimate_fwhm(in_file: File, mask: File) -> list[float]:
 
 
 def plot_mosaic_impl(
-    in_file, cwd, bbox_mask=None, only_noise=None, cmap="Greys_r", view=None
+    in_file: str,
+    cwd: str | Path,
+    bbox_mask: str | None = None,
+    only_noise: bool = False,
+    cmap: str = "Greys_r",
+    view: list[str] | None = None,
 ) -> str:
+    """Plot slices of ``in_file`` side by side in an SVG (nireports' ``PlotMosaic``).
+
+    ``bbox_mask`` crops the slices to the mask's bounding box, ``only_noise`` stretches the
+    contrast to show the noise in the air, and ``view`` lists the planes (``None`` keeps
+    ``PlotMosaic``'s axial and sagittal). ``PlotMosaic`` always names its output
+    ``mosaic.svg``, so give each call its own ``cwd``.
+    """
     from nireports.interfaces import PlotMosaic
 
     outputs = run_interface(

@@ -752,11 +752,12 @@ async def anat_qc(anat: AnatInput, settings: AnatSettings) -> IQMFiles:
 
 @anat_env.task
 async def anat_mosaics(in_ras: File, brainmask: File) -> Mosaics:
-    """
-    Create visual report with two mosaics (SVG figures of many slices side by side).
+    """Draw the two mosaics of the visual report (MRIQC's ``PlotMosaicZoomed`` and
+    ``PlotMosaicNoise``), with the parameters of those nodes.
 
-    The PlotMosaic interface outputs a file named `mosaic.svg`, so run in a new work directory
-    each time.
+    The zoomed mosaic is cropped to the brain mask; the background one stretches the contrast
+    to show the noise in the air. ``PlotMosaic`` always names its output ``mosaic.svg``, so
+    each call runs in its own folder.
     """
     in_ras, brainmask = await localize(in_ras, brainmask)
 
