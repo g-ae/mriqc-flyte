@@ -20,10 +20,19 @@
 #
 #     https://www.nipreps.org/community/licensing/
 #
-"""Script that reads MRIQC's table from the baseline and the port's,
-and prints a Markdown table with one row per IQM: run-1's value, the port's
-and the relative difference of the port and of run-2 to run-1, and whether the
-port matches the baseline exactly."""
+"""Print the sMRI parity table: the port's IQMs next to MRIQC's.
+
+Reads MRIQC's IQM tables (the baseline's run-1 and run-2) and the port's, and prints a
+Markdown table with one row per IQM: run-1's value, the port's, the relative differences of
+the port and of run-2 to run-1 (``compare_iqms()``), and whether the port matches exactly.
+
+The defaults are the layout of README.rst: the baseline mounted at ``/baseline``, and the
+port's tables kept in ``docs/parity-smri/``. In the dev container, from the repository's root::
+
+    python3 scripts/parity_smri.py > parity.md
+
+``--run-1``, ``--run-2`` and ``--port`` take other paths to ``+iqms.parquet`` tables.
+"""
 
 import argparse
 import json
