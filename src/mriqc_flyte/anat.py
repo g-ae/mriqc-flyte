@@ -575,8 +575,13 @@ def structural_measures_impl(
 ) -> dict[str, float | int]:
     """Compute the structural IQMs (MRIQC's ``measures`` node).
 
-    Numpy integers returned from StructuralQC are numbers.Integral, which Flyte refuses.
-    Cast the ``Integral``s to int
+    The paths are the inputs of ``StructuralQC``, under the names of the task:
+    ``harmonized`` is its ``in_noinu`` and ``bias`` its ``in_bias``. ``fwhm`` is the estimate
+    of ``estimate_fwhm``, of which ``StructuralQC`` reads the first three values (x, y, z).
+
+    Returns MRIQC's flat ``out_qc``: floats, and three ints for the image size (``size_x``,
+    ``size_y``, ``size_z``), which MRIQC's table keeps as ints. Flyte refuses numpy numbers,
+    so numpy integers become ``int``.
     """
     from mriqc.interfaces.anatomical import StructuralQC
 
