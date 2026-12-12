@@ -24,10 +24,12 @@
 
 from pathlib import Path
 
+import flyte
 import pytest
+from flyte.io import File
 
 from mriqc_flyte._helpers import new_workdir
-from mriqc_flyte.shared import reportlet_impl
+from mriqc_flyte.shared import reportlet_impl, write_reportlet
 from mriqc_flyte.testing import baseline_node
 
 
