@@ -63,6 +63,10 @@ TOLERANCES = {
     # Resampling Tissue probability maps (TPMs) is deterministic.
     # For the same inputs, we'll get the same result.
     "project_tpms": {"rtol": 0.0},
+    # QI2 (numpy, scipy's chi2 fit and scikit-learn's KDE): identical between the baseline runs.
+    # It fits 300,000 voxels drawn at random from the hat, so it is exact only because MRIQC
+    # seeds numpy before drawing them (other seeds move it by up to 4% on the test T1w)
+    "qi2": {"abs": 0.0},
     # 3dFWHMx writes its estimates as text with six significant digits, and the port reads the
     # same text: both baseline runs give identical values, so they match exactly
     "fwhm": {"rtol": 0.0},

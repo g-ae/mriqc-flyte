@@ -40,6 +40,7 @@ from mriqc_flyte._helpers import (
 )
 from mriqc_flyte.env import anat_env
 from mriqc_flyte.models import (
+    QI2,
     AirMasks,
     AnatInput,
     HeadMask,
@@ -258,6 +259,31 @@ async def head_mask(corrected: File, mask: File, tpms: list[File], seed: int | N
     return HeadMask(
         head_mask=await upload(out["head_mask"]), denoised=await upload(out["denoised"])
     )
+
+
+def compute_qi2_impl(in_file, hat_mask, cwd) -> dict:
+    """Compute QI2, the fit of a noise distribution to the background (MRIQC's ``ComputeQI2``).
+
+    MRIQC connects the hat mask to the interface's ``air_msk`` input: the hat still holds the
+    artefacts. Returns ``qi2`` and ``plot``: ``qi2_plot.svg``, or QI2 0 and the placeholder
+    ``error.svg`` when the background has under 1000 non-zero voxels.
+    """
+    from mriqc.interfaces import ComputeQI2
+
+    outputs = run_interface(ComputeQI2(), cwd=cwd, in_file=in_file, air_msk=hat_mask)
+
+    return {"qi2": outputs["qi2"], "plot": outputs["out_file"]}
+
+
+@anat_env.task
+async def compute_qi2(in_file: File, hat_mask: File) -> QI2:
+    """Compute QI2 on the conformed image, within the hat mask."""
+    in_file, hat_mask = await localize(in_file, hat_mask)
+    cwd = new_workdir(tempfile.gettempdir(), "compute_qi2")
+
+    outputs = compute_qi2_impl(in_file=in_file, hat_mask=hat_mask, cwd=cwd)
+
+    return QI2(qi2=outputs["qi2"], plot=await upload(outputs["plot"]))
 
 
 def write_iqms_impl(
