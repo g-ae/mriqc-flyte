@@ -1,0 +1,117 @@
+# sMRI partity report page
+
+## Commands
+- Create script to run the port with the example script in `README`'s `Running the sMRI port` with the name `run_smri.py`.
+- Start the development container with `work`, `baseline`, `out` and `data` mounts.
+```bash
+docker run --rm -it \
+-u "$(id -u):$(id -g)" \
+-v "$PWD":/work \
+-v "$PWD/baseline":/baseline:ro \
+-v "$PWD/data":/data:ro \
+-v "$PWD/out":/out \
+-e MRIQC_FLYTE_BASELINE=/baseline \
+ghcr.io/nipreps/mriqc-flyte:dev
+```
+- Generate port outputs on subject `50137` with `README`'s `Running the sMRI port` example script.
+```bash
+python3 run_smri.py
+```
+- Copy those outputs (default output is at `/out`) to `./docs/parity-smri`
+```bash
+mkdir -p docs/parity-smri
+cp /out/sub-50137/anat/sub-50137_T1w+iqms.* docs/parity-smri
+```
+- Create parity table with the baseline and those outputs
+```bash
+# print on console
+python3 scripts/parity_smri.py
+
+# write to file
+python3 scripts/parity_smri.py > parity_table.md
+```
+
+## Versions
+- MRIQC 26.1.0
+- ANTs 2.6.5-gfdce4d2
+- AFNI 26.2.05
+- Flyte 2.12.5
+- Dev container (`docker inspect ghcr.io/nipreps/mriqc-flyte:dev`)
+    - tag: `dev`
+    - digest: `sha256:bcd5cdb37777416645d00024e2cadc233963c339a5083472a89731b8b89439f1`
+
+## Platform
+The pipeline and table creation were run and tested on a Linux laptop (amd64).
+Running the workflow on different architectures may give slightly different results due to different ways of handling numbers at low-level.
+
+## Table
+|metric|run-1's value|port's value|relative diff of port to run-1|relative diff of run-2 to run-1|
+|---|---|---|---|---|
+|cjv|0.5985897887323944|0.5985897887323944|0.0|0.0|
+|cnr|1.612187801355125|1.612187801355125|0.0|0.0|
+|efc|0.6958|0.6958|0.0|0.0|
+|fber|7842.31|7842.31|0.0|0.0|
+|fwhm_avg|4.19622|4.19622|0.0|0.0|
+|fwhm_x|4.03171|4.03171|0.0|0.0|
+|fwhm_y|4.56289|4.56289|0.0|0.0|
+|fwhm_z|3.99406|3.99406|0.0|0.0|
+|icvs_csf|0.2664978185392395|0.2664978185392395|0.0|0.0|
+|icvs_gm|0.37985229847255375|0.37985229847255375|0.0|0.0|
+|icvs_wm|0.35364988298820677|0.35364988298820677|0.0|0.0|
+|inu_med|0.693314790725708|0.693314790725708|0.0|0.0|
+|inu_range|0.38622654378414156|0.38622654378414156|0.0|0.0|
+|qi_1|0.0|0.0|0.0|0.0|
+|qi_2|0.0015885133129633824|0.0015885133129633824|0.0|0.0|
+|rpve_csf|4.996029970472518|4.996029970472518|0.0|0.0|
+|rpve_gm|4.902468728433714|4.902468728433714|0.0|0.0|
+|rpve_wm|5.027024837843962|5.027024837843962|0.0|0.0|
+|size_x|208.0|208.0|0.0|0.0|
+|size_y|256.0|256.0|0.0|0.0|
+|size_z|176.0|176.0|0.0|0.0|
+|snr_csf|2.190788210816293|2.190788210816293|0.0|0.0|
+|snr_gm|4.760126303539682|4.760126303539682|0.0|0.0|
+|snr_total|5.214869769670952|5.214869769670952|0.0|0.0|
+|snr_wm|8.693694794656881|8.693694794656881|0.0|0.0|
+|snrd_csf|10.105987032707464|10.105987032707464|0.0|0.0|
+|snrd_gm|14.662704400133595|14.662704400133595|0.0|0.0|
+|snrd_total|15.279289918498188|15.279289918498188|0.0|0.0|
+|snrd_wm|21.069178322653507|21.069178322653507|0.0|0.0|
+|spacing_x|1.0|1.0|0.0|0.0|
+|spacing_y|1.0|1.0|0.0|0.0|
+|spacing_z|1.0|1.0|0.0|0.0|
+|summary_bg_k|344.179|344.179|0.0|0.0|
+|summary_bg_mad|0.0|0.0|0.0|0.0|
+|summary_bg_mean|7.1373|7.1373|0.0|0.0|
+|summary_bg_median|0.0|0.0|0.0|0.0|
+|summary_bg_n|2972203.0|2972203.0|0.0|0.0|
+|summary_bg_p05|0.0|0.0|0.0|0.0|
+|summary_bg_p95|43.0|43.0|0.0|0.0|
+|summary_bg_stdv|29.0423|29.0423|0.0|0.0|
+|summary_csf_k|3.4127|3.4127|0.0|0.0|
+|summary_csf_mad|151.0377|151.0377|0.0|0.0|
+|summary_csf_mean|434.7385|434.7385|0.0|0.0|
+|summary_csf_median|448.0|448.0|0.0|0.0|
+|summary_csf_n|486028.59462834767|486028.59462834767|0.0|0.0|
+|summary_csf_p05|97.0|97.0|0.0|0.0|
+|summary_csf_p95|742.0|742.0|0.0|0.0|
+|summary_csf_stdv|204.4924|204.4924|0.0|0.0|
+|summary_gm_k|-0.5479|-0.5479|0.0|0.0|
+|summary_gm_mad|93.0197|93.0197|0.0|0.0|
+|summary_gm_mean|658.9702|658.9702|0.0|0.0|
+|summary_gm_median|650.0|650.0|0.0|0.0|
+|summary_gm_n|692760.1877002959|692760.1877002959|0.0|0.0|
+|summary_gm_p05|448.0|448.0|0.0|0.0|
+|summary_gm_p95|915.0|915.0|0.0|0.0|
+|summary_gm_stdv|136.5509|136.5509|0.0|0.0|
+|summary_wm_k|2.5221|2.5221|0.0|0.0|
+|summary_wm_mad|76.9798|76.9798|0.0|0.0|
+|summary_wm_mean|915.3364|915.3364|0.0|0.0|
+|summary_wm_median|934.0|934.0|0.0|0.0|
+|summary_wm_n|644973.2180225307|644973.2180225307|0.0|0.0|
+|summary_wm_p05|709.0|709.0|0.0|0.0|
+|summary_wm_p95|1058.0|1058.0|0.0|0.0|
+|summary_wm_stdv|107.4341|107.4341|0.0|0.0|
+|tpm_overlap_csf|0.24146729821644286|0.24146729821644286|0.0|0.0|
+|tpm_overlap_gm|0.5486150043222449|0.5486150043222449|0.0|0.0|
+|tpm_overlap_wm|0.5550764489453333|0.5550764489453333|0.0|0.0|
+|wm2max|0.40360844664636647|0.40360844664636647|0.0|0.0|
