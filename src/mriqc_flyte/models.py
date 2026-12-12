@@ -177,7 +177,9 @@ class Normalization:
 
 @dataclass(frozen=True)
 class Reportlet:
+    """A _reportlet_ is a small, atomic report that shows a single thing."""
+
     relpath: str
-    """SVG relative path to /work/reportlets directory"""
+    """Where the report expects the figure, under its ``reportlets/`` folder"""
     svg: File
-    """SVG report"""
+    """The figure (SVG)"""

@@ -189,7 +189,23 @@ async def estimate_fwhm(in_file: File, mask: File) -> list[float]:
     return out
 
 
-def reportlet_impl(in_file, bids_relpath, desc, cwd, entities=None) -> str:
+def reportlet_impl(
+    in_file: str,
+    bids_relpath: str,
+    desc: str,
+    cwd: str | Path,
+    entities: dict[str, str] | None = None,
+) -> str:
+    """Copy a figure into ``<cwd>/reportlets``, named as MRIQC's ``ds_report_*`` nodes do.
+
+    MRIQC's ``DerivativesDataSink`` builds the name from the scan's BIDS name, ``desc`` and
+    the ``entities`` (dMRI adds ``bval``), in a ``figures`` folder: for
+    ``sub-50137/anat/sub-50137_T1w.nii.gz`` and ``desc="zoomed"``, it is
+    ``sub-50137/figures/sub-50137_desc-zoomed_T1w.svg``. The sink reads only the name of
+    ``bids_relpath``, so the scan need not be there.
+
+    Returns the copy's path relative to ``<cwd>/reportlets``.
+    """
     from mriqc.interfaces import DerivativesDataSink
 
     reportlets_path = Path(cwd) / "reportlets"
@@ -214,8 +230,10 @@ def reportlet_impl(in_file, bids_relpath, desc, cwd, entities=None) -> str:
 async def write_reportlet(
     svg: File, bids_relpath: str, desc: str, entities: dict[str, str] | None = None
 ) -> Reportlet:
-    """
-    Writes svg reportlet to /work/reportlets/{bids_relpath}
+    """Name a figure of the report as MRIQC does (``ds_report_zoomed``, for example).
+
+    The sink copies the figure into a new folder of this task. Returns the copy, with its path
+    under the report's ``reportlets/`` folder.
     """
     (svg_path,) = await localize(svg)
 
