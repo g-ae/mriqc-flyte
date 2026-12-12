@@ -46,10 +46,11 @@ def test_structural_measures(tmp_path):
         fwhm=inputs["in_fwhm"],
         cwd=tmp_path,
     )
+    assert out.keys() == node["outputs"]["out_qc"].keys()
     diffs = compare_iqms(node["outputs"]["out_qc"], out)
     worst = max(diffs, key=diffs.get)
     print(f"{len(diffs)} IQMs, largest relative difference {diffs[worst]:.3g} ({worst})")
-    assert diffs[worst] == pytest.approx(0, abs=TOLERANCES["numpy"]["abs"])
+    assert diffs[worst] <= TOLERANCES["structural_iqms"]["rtol"], worst
     assert isinstance(out["size_x"], int)
     assert isinstance(out["size_y"], int)
     assert isinstance(out["size_z"], int)

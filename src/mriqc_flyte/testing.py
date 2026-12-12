@@ -48,7 +48,9 @@ BASELINE_ROOT = "/baseline"
 # another build of the image.
 TOLERANCES = {
     # Steps that only use numpy (clipping, conforming): the same arithmetic, so rounding at most
-    "numpy": {"rtol": 1e-6, "abs": 1e-6},
+    "numpy": {"rtol": 1e-6},
+    # StructuralQC is numpy and scipy on the same inputs: the IQMs equal the baseline's
+    "structural_iqms": {"rtol": 0.0},
     # N4 is an iterative fit: its last digits change with the ANTs build
     "n4": {"rtol": 1e-4},
     # SynthStrip is a neural network: the baseline runs give the same mask, but another PyTorch
