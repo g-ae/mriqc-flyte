@@ -1,4 +1,8 @@
-# sMRI partity report page
+# sMRI parity report
+
+This page compares the port's IQMs with standard MRIQC's, for the test T1w of the baseline (`sub-50137` of MRIQC's CI dataset). The baseline ran MRIQC 26.1.0 twice, with `--random-seed 42` and one thread per process; the port ran through `main` with the same settings (`random_seed=42`, and one thread, the default of `AnatSettings`), in the dev container, on `linux/amd64`.
+
+**Result:** all 68 IQMs are equal to run 1's (difference 0), and the port's two files (`+iqms.parquet` and `+iqms.json`) are identical to run 1's, byte for byte. Run 2 is equal to run 1 too. `qi_1` is 0 everywhere because the artefact mask is empty on this T1w, so its match shows less than the others.
 
 ## Commands
 - Create script to run the port with the example script in `README`'s `Running the sMRI port` with the name `run_smri.py`.
@@ -41,10 +45,10 @@ python3 scripts/parity_smri.py > parity_table.md
     - digest: `sha256:bcd5cdb37777416645d00024e2cadc233963c339a5083472a89731b8b89439f1`
 
 ## Platform
-The pipeline and table creation were run and tested on a Linux laptop (amd64).
-Running the workflow on different architectures may give slightly different results due to different ways of handling numbers at low-level.
+The port and the table ran on a Linux laptop (`linux/amd64`), and the port is compared with the `amd64` runs of the baseline. MRIQC's own numbers differ slightly between `amd64` and `arm64` (README, *The baseline*), so the comparison holds only against the baseline of the same platform: on an `arm64` machine, compare with the `arm64` runs.
 
 ## Table
+The output of `scripts/parity_smri.py`, one row per IQM: run 1's value, the port's, the differences of the port and of run 2 to run 1, and whether the port matches exactly. The differences are relative to run 1 (`compare_iqms()`), or absolute where run 1 is 0. `test_parity_smri_baseline` checks that this table is the script's output whenever the tests run with the baseline.
 |metric|run-1's value|port's value|relative diff of port to run-1|relative diff of run-2 to run-1|
 |---|---|---|---|---|
 |cjv|0.5985897887323944|0.5985897887323944|0.0|0.0|
