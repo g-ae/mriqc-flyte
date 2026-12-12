@@ -5,34 +5,32 @@ This page compares the port's IQMs with standard MRIQC's, for the test T1w of th
 **Result:** all 68 IQMs are equal to run 1's (difference 0), and the port's two files (`+iqms.parquet` and `+iqms.json`) are identical to run 1's, byte for byte. Run 2 is equal to run 1 too. `qi_1` is 0 everywhere because the artefact mask is empty on this T1w, so its match shows less than the others.
 
 ## Commands
-- Create script to run the port with the example script in `README`'s `Running the sMRI port` with the name `run_smri.py`.
-- Start the development container with `work`, `baseline`, `out` and `data` mounts.
+From the root of the repository, with the baseline unpacked into `baseline/` (README, *The baseline*), start the dev container:
 ```bash
 docker run --rm -it \
 -u "$(id -u):$(id -g)" \
 -v "$PWD":/work \
 -v "$PWD/baseline":/baseline:ro \
--v "$PWD/data":/data:ro \
--v "$PWD/out":/out \
 -e MRIQC_FLYTE_BASELINE=/baseline \
 ghcr.io/nipreps/mriqc-flyte:dev
 ```
-- Generate port outputs on subject `50137` with `README`'s `Running the sMRI port` example script.
+Inside it, run the port on the baseline's own input, with the baseline's seed. `flyte run --local` can't take an `AnatInput`, so it runs from Python. It takes about 7 minutes, and the two IQM files go next to this page:
 ```bash
-python3 run_smri.py
-```
-- Copy those outputs (default output is at `/out`) to `./docs/parity-smri`
-```bash
-mkdir -p docs/parity-smri
-cp /out/sub-50137/anat/sub-50137_T1w+iqms.* docs/parity-smri
-```
-- Create parity table with the baseline and those outputs
-```bash
-# print on console
-python3 scripts/parity_smri.py
+python3 - <<'EOF'
+import flyte
 
-# write to file
-python3 scripts/parity_smri.py > parity_table.md
+from mriqc_flyte.main import collect_inputs, main
+from mriqc_flyte.settings import AnatSettings
+
+flyte.init()
+settings = AnatSettings(synthstrip_model="/opt/freesurfer/models/synthstrip.1.pt", random_seed=42)
+flyte.run(main, inputs=collect_inputs("/baseline/bids"), settings=settings, output_dir="/tmp/parity")
+EOF
+cp /tmp/parity/sub-50137/anat/sub-50137_T1w+iqms.* docs/parity-smri/
+```
+Then print the table. The script compares both baseline runs with the files in `docs/parity-smri/` (its defaults), and the table below is its section *Parity table*:
+```bash
+python3 scripts/parity_smri.py
 ```
 
 ## Versions
