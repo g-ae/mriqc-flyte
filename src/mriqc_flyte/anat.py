@@ -685,12 +685,16 @@ async def compute_iqms(
 
 @anat_env.task
 async def anat_qc(anat: AnatInput, settings: AnatSettings) -> IQMFiles:
-    """
-    MRIQC's ``anat_qc_workflow``, executes ``conform``, ``skullstrip``, ``spatial_normalization``,
-    ``head_mask``, ``air_masks`` and ``segment_tissues`` at the same time, ``compute_iqms``,
-    then returns the new IQM parquet and sidecar through ``IQMFiles``.
+    """Take one scan to its IQM files (MRIQC's ``anat_qc_workflow``, without the report and
+    upload nodes).
 
-    Requires ``AnatInput`` (from ``anat_input_from_path()``) and ``AnatSettings``
+    The steps form a chain: ``conform``, ``skullstrip``, ``spatial_normalization`` and
+    ``head_mask``, then ``air_masks`` and ``segment_tissues``, gathered because neither needs
+    the other, then ``compute_iqms``. Three steps take their seed from the settings: the
+    registration, the noise that ``head_mask`` adds, and Atropos. ``settings.random_seed``
+    seeds all three, as MRIQC's ``--random-seed`` does: with the baseline's settings (seed 42,
+    one thread), the files are the baseline's. Without a seed, the IQMs can change from run to
+    run.
     """
     conformed = await conform(anat.in_file)
 
@@ -721,7 +725,7 @@ async def anat_qc(anat: AnatInput, settings: AnatSettings) -> IQMFiles:
             mask=skull.mask,
             tpms=norm.tpms,
             nthreads=settings.omp_nthreads,
-            seeded=settings.random_seed is not None,  # recheck
+            seeded=settings.random_seed is not None,
         ),
     )
 
