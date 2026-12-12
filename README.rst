@@ -83,6 +83,83 @@ run one file, or the tests GitHub Actions runs (under a minute):
    pytest test/test_<one file>.py
    pytest -m "not baseline and not binaries"
 
+Running the sMRI port
+---------------------
+To run the sMRI port, you need:
+
+- The dev container image (``ghcr.io/nipreps/mriqc-flyte:dev``)
+- A BIDS dataset mounted at ``/data`` (for example ``$PWD/data``) (`example dataset`_)
+- A writable output folder mounted at ``/out`` (for example ``$PWD/out``)
+
+.. _example dataset: https://files.osf.io/v1/resources/fvuh8/providers/osfstorage/5b6c9950fed49e001a7885b6
+
+Running with Python
+~~~~~~~~~~~~~~~~~~~
+This workflow can't be called from a simple ``flyte run --local ...`` because one of the inputs
+(``AnatInput``) for the ``main`` task contains a ``dict[str, Any]`` which cannot be parsed by Flyte's CLI.
+
+Create a script (for example ``run_smri.py``) that collects all needed inputs and launches the workflow, example:
+
+.. code-block:: python
+
+   import flyte
+   from mriqc_flyte.main import collect_inputs, main
+   from mriqc_flyte.settings import AnatSettings
+
+   flyte.init()
+
+   inputs = collect_inputs("/data")
+   settings = AnatSettings(
+      synthstrip_model="/opt/freesurfer/models/synthstrip.1.pt",
+      random_seed=42
+   )
+
+   outputs = flyte.run(
+      main,
+      inputs=inputs,
+      settings=settings,
+      output_dir="/out",
+   ).outputs()[0]
+
+   for out in outputs:
+      print(out.iqms.path)
+      print(out.sidecar.path)
+
+You can then run the script using:
+
+.. code-block:: bash
+
+   docker run --rm \
+   -u "$(id -u):$(id -g)" \
+   -v "$PWD":/work \
+   -v "$PWD/out":/out \
+   -v "$PWD/data":/data:ro \
+   ghcr.io/nipreps/mriqc-flyte:dev \
+   python3 run_smri.py
+
+You can always change the paths to something that fits your use-case.
+
+Outputs
+~~~~~~~
+
+- A single test ``T1w`` takes roughly 5 minutes on a modern laptop.
+- When running in local mode, the output files (``.parquet`` and ``.json``) are saved to ``{output_dir}/sub-{participant}/anat``
+- If participant had multiple visits, the output files will be a folder further: ``{output_dir}/sub-{participant}/ses-{session}/anat``
+- To get the exact same outputs as the MRIQC baseline, use ``random_seed=42``
+
+Reading the results
+~~~~~~~~~~~~~~~~~~~
+The output is a Parquet file and its JSON sidecar.
+
+To read the data:
+
+.. code-block:: python
+
+   import pandas as pd
+
+   df = pd.read_parquet("/out/sub-50137/anat/sub-50137_T1w+iqms.parquet")
+   print(df.head())
+
 Contributing
 ------------
 See `CONTRIBUTING.md <CONTRIBUTING.md>`__. This project follows the
