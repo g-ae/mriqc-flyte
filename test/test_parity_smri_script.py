@@ -87,5 +87,7 @@ def test_parity_smri_baseline():
 
     parity_table = regex_results[0]
 
-    with open(docs / "parity-smri.md") as f:
-        assert parity_table in f.read()
+    page = (docs / "parity-smri.md").read_text()
+    # name the rows that differ, so that a failure says what to update
+    stale = [row for row in parity_table.splitlines() if row not in page.splitlines()]
+    assert parity_table in page, f"rerun scripts/parity_smri.py and paste its table: {stale}"
