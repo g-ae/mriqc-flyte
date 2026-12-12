@@ -173,3 +173,13 @@ class Normalization:
     """The outputs of the registration to the template (``register``)"""
     tpms: list[File]
     """Tissue probability maps (``project_tpms``)"""
+
+
+@dataclass(frozen=True)
+class Mosaics:
+    """The outputs of the ``PlotMosaic`` interface nodes"""
+
+    zoomed: File
+    """Plot mosaic shows the brain, cropped to the bounding box of the brain mask"""
+    background: File
+    """Plot mosaic that stretches the contrast so that noise and artefacts become visible"""
