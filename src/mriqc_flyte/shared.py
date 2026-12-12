@@ -219,12 +219,10 @@ async def write_reportlet(
     """
     (svg_path,) = await localize(svg)
 
-    output = reportlet_impl(
-        in_file=svg_path,
-        bids_relpath=bids_relpath,
-        desc=desc,
-        cwd="/work",
-        **(entities or {}),
+    cwd = new_workdir(tempfile.gettempdir(), "write_reportlet")
+
+    relpath = reportlet_impl(
+        in_file=svg_path, bids_relpath=bids_relpath, desc=desc, cwd=cwd, entities=entities
     )
 
-    return Reportlet(relpath=output, svg=svg)
+    return Reportlet(relpath=relpath, svg=await upload(Path(cwd) / "reportlets" / relpath))
