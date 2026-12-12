@@ -27,9 +27,21 @@ from pathlib import Path
 
 import flyte
 import pytest
+from flyte.io import File
 
 from mriqc_flyte.anat import anat_qc
-from mriqc_flyte.models import anat_input_from_path
+from mriqc_flyte.models import (
+    AirMasks,
+    AnatInput,
+    HeadMask,
+    IQMFiles,
+    Normalization,
+    Registration,
+    Segmentation,
+    SkullStrip,
+    anat_input_from_path,
+)
+from mriqc_flyte.settings import AnatSettings
 from mriqc_flyte.testing import assert_iqm_files_equal
 
 RELPATH = "sub-50137/anat/sub-50137_T1w.nii.gz"
@@ -53,3 +65,107 @@ def test_anat_qc(baseline_settings):
         iqms=outputs.iqms.path,
         sidecar=outputs.sidecar.path,
     )
+
+
+def test_anat_qc_wiring_and_seeds(tmp_path, monkeypatch):
+    from mriqc_flyte import anat
+
+    calls = {}
+
+    def file(name):
+        path = tmp_path / name
+        path.touch()
+        return File.from_local_sync(str(path))
+
+    async def fake_conform(**kwargs):
+        calls["conform"] = kwargs
+        return file("conformed.nii.gz")
+
+    async def fake_skullstrip(**kwargs):
+        calls["skullstrip"] = kwargs
+        return SkullStrip(
+            corrected=file("corrected.nii.gz"),
+            mask=file("mask.nii.gz"),
+            bias=file("bias.nii.gz"),
+        )
+
+    async def fake_spatial_normalization(**kwargs):
+        calls["spatial_normalization"] = kwargs
+        return Normalization(
+            xfm=Registration(
+                fwd_xfm=file("fwd_xfm.nii.gz"),
+                inv_xfm=file("inv_xfm.nii.gz"),
+                report=file("report"),
+            ),
+            tpms=[file("tpm")] * 3,
+        )
+
+    async def fake_head_mask(**kwargs):
+        calls["head_mask"] = kwargs
+        return HeadMask(head_mask=file("head_mask.nii.gz"), denoised=file("denoised.nii.gz"))
+
+    async def fake_air_masks(**kwargs):
+        calls["air_masks"] = kwargs
+        return AirMasks(
+            hat=file("hat.nii.gz"),
+            air=file("air.nii.gz"),
+            art=file("art.nii.gz"),
+            rot=file("rot.nii.gz"),
+        )
+
+    async def fake_segment_tissues(**kwargs):
+        calls["segment_tissues"] = kwargs
+        return Segmentation(
+            segm=file("segm.nii.gz"),
+            pvms=[file(f"pvm{i}.nii.gz") for i in range(3)],
+        )
+
+    async def fake_compute_iqms(**kwargs):
+        calls["compute_iqms"] = kwargs
+        return IQMFiles(iqms=file("iqms.parquet"), sidecar=file("sidecar.json"))
+
+    monkeypatch.setattr(anat, "conform", fake_conform)
+    monkeypatch.setattr(anat, "skullstrip", fake_skullstrip)
+    monkeypatch.setattr(anat, "spatial_normalization", fake_spatial_normalization)
+    monkeypatch.setattr(anat, "head_mask", fake_head_mask)
+    monkeypatch.setattr(anat, "air_masks", fake_air_masks)
+    monkeypatch.setattr(anat, "segment_tissues", fake_segment_tissues)
+    monkeypatch.setattr(anat, "compute_iqms", fake_compute_iqms)
+
+    anatinput = AnatInput(
+        in_file=file("in_file.nii.gz"),
+        bids_relpath="bids",
+        modality="T1w",
+        metadata={},
+        entities={},
+    )
+    # with random seed = 42
+    settings = AnatSettings(synthstrip_model="model.pt", random_seed=42)
+    ants_seed = settings.ants_seed
+    numpy_seed = settings.numpy_seed
+
+    flyte.run(anat_qc, anat=anatinput, settings=settings)
+
+    assert calls["conform"]["in_file"].path == str(tmp_path / "in_file.nii.gz")
+    assert calls["skullstrip"]["in_file"].path == str(tmp_path / "conformed.nii.gz")
+    assert calls["spatial_normalization"]["corrected"].path == str(tmp_path / "corrected.nii.gz")
+    assert calls["head_mask"]["corrected"].path == str(tmp_path / "corrected.nii.gz")
+    assert calls["air_masks"]["conformed"].path == str(tmp_path / "conformed.nii.gz")
+    assert calls["segment_tissues"]["denoised"].path == str(tmp_path / "denoised.nii.gz")
+    assert calls["compute_iqms"]["conformed"].path == str(tmp_path / "conformed.nii.gz")
+
+    # seeds
+    assert calls["spatial_normalization"]["settings"].random_seed == 42
+    assert calls["spatial_normalization"]["settings"].ants_seed == ants_seed
+    assert calls["head_mask"]["seed"] == numpy_seed
+    assert calls["segment_tissues"]["seeded"]
+
+    # run again with seed = None
+    settings = AnatSettings(synthstrip_model="model.pt", random_seed=None)
+    flyte.run(anat_qc, anat=anatinput, settings=settings)
+
+    # check seeds
+    assert calls["spatial_normalization"]["settings"].random_seed is None
+    assert calls["spatial_normalization"]["settings"].ants_seed is None
+    assert calls["head_mask"]["seed"] is None
+    assert not calls["segment_tissues"]["seeded"]
