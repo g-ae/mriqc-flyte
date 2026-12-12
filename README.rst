@@ -85,20 +85,29 @@ run one file, or the tests GitHub Actions runs (under a minute):
 
 Running the sMRI port
 ---------------------
-To run the sMRI port, you need:
+Run the commands below from the root of your clone. You need:
 
-- The dev container image (``ghcr.io/nipreps/mriqc-flyte:dev``)
-- A BIDS dataset mounted at ``/data`` (for example ``$PWD/data``) (`example dataset`_)
-- A writable output folder mounted at ``/out`` (for example ``$PWD/out``)
+- The dev container image (``ghcr.io/nipreps/mriqc-flyte:dev``).
+- A BIDS dataset, its root folder (the one with ``dataset_description.json`` and the
+  ``sub-*`` folders) mounted at ``/data``. For the test T1w, MRIQC's test dataset
+  ``circle-tests`` will do (120 MB):
 
-.. _example dataset: https://files.osf.io/v1/resources/fvuh8/providers/osfstorage/5b6c9950fed49e001a7885b6
+  .. code-block:: bash
+
+     mkdir -p data && cd data
+     curl -fL -o circle-tests.tar.gz https://files.osf.io/v1/resources/fvuh8/providers/osfstorage/5b6c9950fed49e001a7885b6
+     tar -xzf circle-tests.tar.gz   # makes data/circle-tests/
+     cd ..
+
+- An output folder, mounted at ``/out``.
 
 Running with Python
 ~~~~~~~~~~~~~~~~~~~
 This workflow can't be called from a simple ``flyte run --local ...`` because one of the inputs
 (``AnatInput``) for the ``main`` task contains a ``dict[str, Any]`` which cannot be parsed by Flyte's CLI.
 
-Create a script (for example ``run_smri.py``) that collects all needed inputs and launches the workflow, example:
+In the root of your clone, create a script (for example ``run_smri.py``) that collects the
+inputs and launches the workflow:
 
 .. code-block:: python
 
@@ -133,15 +142,18 @@ You can then run the script using:
 
 .. code-block:: bash
 
+   mkdir -p out
    docker run --rm \
    -u "$(id -u):$(id -g)" \
    -v "$PWD":/work \
    -v "$PWD/out":/out \
-   -v "$PWD/data":/data:ro \
+   -v "$PWD/data/circle-tests":/data:ro \
    ghcr.io/nipreps/mriqc-flyte:dev \
    python3 run_smri.py
 
-You can always change the paths to something that fits your use-case.
+Create ``out/`` first, as above: otherwise Docker creates it, owned by root, and the port can't
+write the IQM files there. For your own dataset, mount its root folder at ``/data`` instead of
+``data/circle-tests``.
 
 Outputs
 ~~~~~~~
@@ -155,7 +167,8 @@ Reading the results
 ~~~~~~~~~~~~~~~~~~~
 The output is a Parquet file and its JSON sidecar.
 
-To read the data:
+To read the table, in the dev container (because it has pandas), with ``out/`` mounted at ``/out`` as
+above:
 
 .. code-block:: python
 
