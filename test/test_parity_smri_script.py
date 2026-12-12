@@ -91,3 +91,45 @@ def test_parity_smri_baseline():
     # name the rows that differ, so that a failure says what to update
     stale = [row for row in parity_table.splitlines() if row not in page.splitlines()]
     assert parity_table in page, f"rerun scripts/parity_smri.py and paste its table: {stale}"
+
+
+def table_rows(md: str) -> dict[str, list[str]]:
+    """Return the cells of each row of the parity table, by IQM name."""
+    lines = [line for line in md.splitlines() if line.startswith("|")]
+    return {cells[0]: cells for cells in (line.strip("|").split("|") for line in lines[2:])}
+
+
+def test_parity_smri_rows(tmp_path):
+    """Each row shows its own IQM's values and differences, and whether it matches."""
+    run_1 = {"cjv": 0.5, "cnr": 1.6, "efc": 0.7, "fber": 7842.0, "qi_1": 0.0, "size_x": 208}
+    # each IQM off by its own amount, so a row paired with another IQM shows the wrong one
+    port = {"cjv": 0.5, "cnr": 1.616, "efc": 0.714, "fber": 8077.26, "qi_1": 0.04, "size_x": 208}
+    diffs = {"cjv": 0.0, "cnr": 0.01, "efc": 0.02, "fber": 0.03, "qi_1": 0.04, "size_x": 0.0}
+    for name, data in {"run_1": run_1, "port": port}.items():
+        pd.DataFrame(data, index=[0]).to_parquet(tmp_path / f"{name}.parquet")
+
+    run_1_path, port_path = str(tmp_path / "run_1.parquet"), str(tmp_path / "port.parquet")
+    md = make_parity_table(run_1_path, run_1_path, port_path)
+
+    rows = table_rows(md)
+    assert rows.keys() == run_1.keys()
+    for iqm, diff in diffs.items():
+        _, run_1_value, port_value, port_diff, run_2_diff, matches = rows[iqm]
+        assert float(run_1_value) == run_1[iqm]
+        assert float(port_value) == port[iqm]
+        assert abs(float(port_diff) - diff) < 1e-9, iqm
+        assert float(run_2_diff) == 0.0
+        assert matches == str(diff == 0.0)
+    assert "port **does not match** baseline" in md
+
+
+def test_parity_smri_missing_iqm(tmp_path):
+    """A port that lacks an IQM does not match, even when the others are equal."""
+    pd.DataFrame({"cjv": 0.5, "efc": 0.7}, index=[0]).to_parquet(tmp_path / "run_1.parquet")
+    pd.DataFrame({"cjv": 0.5}, index=[0]).to_parquet(tmp_path / "port.parquet")
+
+    run_1_path, port_path = str(tmp_path / "run_1.parquet"), str(tmp_path / "port.parquet")
+    md = make_parity_table(run_1_path, run_1_path, port_path)
+
+    assert table_rows(md)["efc"][5] == "False"
+    assert "port **does not match** baseline" in md

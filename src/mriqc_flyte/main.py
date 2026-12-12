@@ -63,16 +63,15 @@ def collect_inputs(bids_root: str | Path) -> list[AnatInput]:
     ]
 
 
-def iqm_relpaths(bids_relpath) -> tuple[str, str]:
-    """
-    Take AnatInput's relative nii.gz file path,
-    change that extension with ``+iqms.parquet`` and ``+iqms.json``
-    """
+def iqm_relpaths(bids_relpath: str) -> tuple[str, str]:
+    """Where MRIQC writes the IQM files of a scan, relative to the output folder.
 
-    # expect file's extension to be .nii.gz
-    path = str(bids_relpath)
-    path = path[: len(path) - 7]  # .nii.gz = 7 chars
-    return (f"{path}+iqms.parquet", f"{path}+iqms.json")
+    The scan's path in the dataset, with its extension (``.nii.gz`` or ``.nii``) replaced by
+    ``+iqms.parquet`` for the table and ``+iqms.json`` for its sidecar, as MRIQC's
+    ``IQMFileSink`` names them.
+    """
+    stem = bids_relpath.removesuffix("".join(Path(bids_relpath).suffixes))
+    return f"{stem}+iqms.parquet", f"{stem}+iqms.json"
 
 
 @anat_env.task
