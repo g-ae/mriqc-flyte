@@ -28,6 +28,7 @@ import os
 from pathlib import Path
 
 import flyte
+import pytest
 from flyte.io import File
 
 from mriqc_flyte.anat import anat_report
@@ -36,6 +37,7 @@ from mriqc_flyte.settings import AnatSettings
 from mriqc_flyte.testing import baseline_node
 
 
+@pytest.mark.baseline
 def test_anat_report():
     conformed = baseline_node("run-1", "synthstrip_wf", "pre_clip")["inputs"]["in_file"]
     head_mask = baseline_node("run-1", "synthstrip_wf", "synthstrip")["outputs"]["out_mask"]
