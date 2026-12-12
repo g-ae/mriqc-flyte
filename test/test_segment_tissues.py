@@ -62,7 +62,7 @@ def test_segment_tissues(tmp_path):
 
     assert len(out["pvms"]) == 3
     for baseline_pvm, out_pvm in zip(
-        segmentation["outputs"]["posteriors"], out["pvms"], strict=True
+        segmentation["outputs"]["_traits_cache_posteriors"], out["pvms"], strict=True
     ):
         assert_images_close(
             baseline_pvm,
