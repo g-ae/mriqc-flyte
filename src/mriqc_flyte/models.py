@@ -197,5 +197,5 @@ class Mosaics:
 
 @dataclass(frozen=True)
 class AnatQC:
-    iqms: File
+    iqms: IQMFiles
     reportlets: list[Reportlet]
