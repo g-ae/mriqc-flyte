@@ -33,10 +33,12 @@ from mriqc_flyte.anat import anat_qc
 from mriqc_flyte.models import (
     AirMasks,
     AnatInput,
+    AnatQC,
     HeadMask,
     IQMFiles,
     Normalization,
     Registration,
+    Reportlet,
     Segmentation,
     SkullStrip,
     anat_input_from_path,
@@ -45,7 +47,6 @@ from mriqc_flyte.settings import AnatSettings
 from mriqc_flyte.testing import assert_iqm_files_equal
 
 RELPATH = "sub-50137/anat/sub-50137_T1w.nii.gz"
-
 
 
 @pytest.mark.baseline
@@ -76,7 +77,19 @@ def names(value):
         return [names(item) for item in value]
     if isinstance(value, dict):
         return {key: names(item) for key, item in value.items()}
-    if isinstance(value, (AnatInput, AnatSettings, SkullStrip, AirMasks, Segmentation, IQMFiles)):
+    if isinstance(
+        value,
+        (
+            AnatInput,
+            AnatSettings,
+            AnatQC,
+            SkullStrip,
+            AirMasks,
+            Segmentation,
+            IQMFiles,
+            Reportlet,
+        ),
+    ):
         return names(vars(value))
     return value
 
@@ -140,6 +153,13 @@ def test_anat_qc_wiring_and_seeds(tmp_path, monkeypatch, random_seed, seeded):
         calls["compute_iqms"] = kwargs
         return IQMFiles(iqms=file("iqms.parquet"), sidecar=file("sidecar.json"))
 
+    async def fake_anat_report(**kwargs):
+        calls["anat_report"] = kwargs
+        return [
+            Reportlet(relpath="relpath/zoomed.svg", svg=file("zoomed.svg")),
+            Reportlet(relpath="relpath/background.svg", svg=file("background.svg")),
+        ]
+
     monkeypatch.setattr(anat, "conform", fake_conform)
     monkeypatch.setattr(anat, "skullstrip", fake_skullstrip)
     monkeypatch.setattr(anat, "spatial_normalization", fake_spatial_normalization)
@@ -147,6 +167,7 @@ def test_anat_qc_wiring_and_seeds(tmp_path, monkeypatch, random_seed, seeded):
     monkeypatch.setattr(anat, "air_masks", fake_air_masks)
     monkeypatch.setattr(anat, "segment_tissues", fake_segment_tissues)
     monkeypatch.setattr(anat, "compute_iqms", fake_compute_iqms)
+    monkeypatch.setattr(anat, "anat_report", fake_anat_report)
 
     anatinput = AnatInput(
         in_file=file("in_file.nii.gz"),
@@ -193,7 +214,11 @@ def test_anat_qc_wiring_and_seeds(tmp_path, monkeypatch, random_seed, seeded):
     assert names(calls["compute_iqms"]) == {
         "anat": names(anatinput),
         "conformed": "conformed.nii.gz",
-        "skull": {"corrected": "corrected.nii.gz", "mask": "mask.nii.gz", "bias": "bias.nii.gz"},
+        "skull": {
+            "corrected": "corrected.nii.gz",
+            "mask": "mask.nii.gz",
+            "bias": "bias.nii.gz",
+        },
         "head_mask": "head_mask.nii.gz",
         "air": {
             "hat": "hat.nii.gz",
@@ -201,8 +226,29 @@ def test_anat_qc_wiring_and_seeds(tmp_path, monkeypatch, random_seed, seeded):
             "art": "art.nii.gz",
             "rot": "rot.nii.gz",
         },
-        "seg": {"segm": "segm.nii.gz", "pvms": ["pvm0.nii.gz", "pvm1.nii.gz", "pvm2.nii.gz"]},
+        "seg": {
+            "segm": "segm.nii.gz",
+            "pvms": ["pvm0.nii.gz", "pvm1.nii.gz", "pvm2.nii.gz"],
+        },
         "tpms": ["tpm0.nii.gz", "tpm1.nii.gz", "tpm2.nii.gz"],
         "settings": names(settings),
     }
-    assert names(outputs) == {"iqms": "iqms.parquet", "sidecar": "sidecar.json"}
+    assert names(calls["anat_report"]) == {
+        "anat": names(anatinput),
+        "in_ras": "conformed.nii.gz",
+        "brainmask": "mask.nii.gz",
+        "settings": names(settings),
+    }
+    assert names(outputs) == {
+        "iqms": {"iqms": "iqms.parquet", "sidecar": "sidecar.json"},
+        "reportlets": [
+            {
+                "relpath": "relpath/zoomed.svg",
+                "svg": "zoomed.svg",
+            },
+            {
+                "relpath": "relpath/background.svg",
+                "svg": "background.svg",
+            },
+        ],
+    }
