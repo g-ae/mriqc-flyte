@@ -149,8 +149,8 @@ def test_anat_qc_wiring_and_seeds(tmp_path, monkeypatch, random_seed, seeded):
 
     anatinput = AnatInput(
         in_file=file("in_file.nii.gz"),
-        bids_relpath="bids",
-        modality="T1w",
+        bids_relpath="sub-01/anat/sub-01_T2w.nii.gz",
+        modality="T2w",
         metadata={},
         entities={},
     )
