@@ -45,6 +45,7 @@ from mriqc_flyte.models import (
     QI2,
     AirMasks,
     AnatInput,
+    AnatQC,
     HeadMask,
     IQMFiles,
     Mosaics,
@@ -697,7 +698,7 @@ async def compute_iqms(
 
 
 @anat_env.task
-async def anat_qc(anat: AnatInput, settings: AnatSettings) -> IQMFiles:
+async def anat_qc(anat: AnatInput, settings: AnatSettings) -> AnatQC:
     """Take one scan to its IQM files (MRIQC's ``anat_qc_workflow``, without the report and
     upload nodes).
 
@@ -753,7 +754,17 @@ async def anat_qc(anat: AnatInput, settings: AnatSettings) -> IQMFiles:
         settings=settings,
     )
 
-    return iqmswf
+    reportlets = await anat_report(
+        anat=anat,
+        in_ras=conformed,
+        brainmask=skull.mask,
+        settings=settings,
+    )
+
+    return AnatQC(
+        iqms=iqmswf,
+        reportlets=reportlets,
+    )
 
 
 @anat_env.task

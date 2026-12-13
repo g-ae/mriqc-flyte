@@ -32,7 +32,7 @@ import pytest
 from flyte.io import File
 
 from mriqc_flyte.main import collect_inputs, iqm_relpaths, main
-from mriqc_flyte.models import IQMFiles, anat_input_from_path
+from mriqc_flyte.models import IQMFiles, anat_input_from_path, AnatQC
 
 # What MRIQC takes from the dataset below, in the order collect_inputs() returns it
 TAKEN = [
@@ -93,7 +93,10 @@ def test_data_circle_tests():
     ("bids_relpath", "stem"),
     [
         ("sub-01/anat/sub-01_T1w.nii.gz", "sub-01/anat/sub-01_T1w"),
-        ("sub-02/ses-1/anat/sub-02_ses-1_T1w.nii", "sub-02/ses-1/anat/sub-02_ses-1_T1w"),
+        (
+            "sub-02/ses-1/anat/sub-02_ses-1_T1w.nii",
+            "sub-02/ses-1/anat/sub-02_ses-1_T1w",
+        ),
     ],
 )
 def test_iqm_relpaths(bids_relpath, stem):
@@ -126,14 +129,22 @@ def test_main_copies(tmp_path, monkeypatch, baseline_settings):
         work.mkdir(parents=True)
         (work / "table").write_text(f"{anat.bids_relpath} table")
         (work / "sidecar").write_text(f"{anat.bids_relpath} sidecar")
-        return IQMFiles(
-            iqms=File.from_local_sync(str(work / "table")),
-            sidecar=File.from_local_sync(str(work / "sidecar")),
+        return AnatQC(
+            iqms=IQMFiles(
+                iqms=File.from_local_sync(str(work / "table")),
+                sidecar=File.from_local_sync(str(work / "sidecar")),
+            ),
+            reportlets=[],
         )
 
     monkeypatch.setattr("mriqc_flyte.main.anat_qc", stand_in)
     inputs = [anat_input_from_path(root, relpath) for relpath in relpaths]
-    flyte.run(main, inputs=inputs, settings=baseline_settings, output_dir=str(tmp_path / "out"))
+    flyte.run(
+        main,
+        inputs=inputs,
+        settings=baseline_settings,
+        output_dir=str(tmp_path / "out"),
+    )
 
     for relpath in relpaths:
         stem = tmp_path / "out" / relpath.split(".")[0]
@@ -152,7 +163,9 @@ def test_main(baseline_settings, tmp_path):
 
     flyte.run(main, inputs=inputs, settings=baseline_settings, output_dir=str(tmp_path))
 
-    assert sorted(str(p.relative_to(tmp_path)) for p in tmp_path.rglob("*") if p.is_file()) == [
+    assert sorted(
+        str(p.relative_to(tmp_path)) for p in tmp_path.rglob("*") if p.is_file()
+    ) == [
         "sub-50137/anat/sub-50137_T1w+iqms.json",
         "sub-50137/anat/sub-50137_T1w+iqms.parquet",
         "sub-50152/anat/sub-50152_T1w+iqms.json",
