@@ -1,0 +1,67 @@
+# emacs: -*- mode: python; py-indent-offset: 4; indent-tabs-mode: nil -*-
+# vi: set ft=python sts=4 ts=4 sw=4 et:
+#
+# Copyright The NiPreps Developers <nipreps@gmail.com>
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+#
+# We support and encourage derived works from this project, please read
+# about our expectations at
+#
+#     https://www.nipreps.org/community/licensing/
+#
+"""Entrypoint for the MRIQC Flyte CLI."""
+
+from pathlib import Path
+from itertools import chain
+
+import flyte
+import mriqc.cli.parser
+
+from mriqc_flyte.main import main as mriqc_main
+from mriqc_flyte.models import AnatInput, anat_input_from_path
+from mriqc_flyte.settings import AnatSettings
+from mriqc import config
+
+
+def build_inputs(argv) -> tuple[list[AnatInput], AnatSettings]:
+    """Builds the inputs for the MRIQC Flyte CLI."""
+
+    mriqc.cli.parser.parse_args(argv)
+
+    dataset = list(
+        chain(
+            config.workflow.inputs.get("t1w", []),
+            config.workflow.inputs.get("t2w", []),
+            config.workflow.inputs.get("flair", []),
+        )
+    )
+
+    bids_dir = config.execution.bids_dir
+
+    return [
+        anat_input_from_path(bids_dir, str(Path(path).relative_to(bids_dir)))
+        for path in dataset
+    ], AnatSettings.from_mriqc_config()
+
+
+def main(argv=None):
+    """Main entrypoint for the MRIQC Flyte CLI."""
+    flyte.init()
+    inputs, settings = build_inputs(argv)
+    flyte.with_runcontext(mode="local").run(
+        mriqc_main,
+        inputs=inputs,
+        settings=settings,
+        output_dir=str(config.execution.output_dir),
+    )

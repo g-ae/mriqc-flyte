@@ -26,6 +26,9 @@ dependencies = [
 ]
 dynamic = ["version"]
 
+[project.scripts]
+mriqc-flyte = "mriqc_flyte.cli:main"
+
 [project.urls]
 Home = "https://github.com/nipreps/mriqc-flyte"
 MRIQC = "https://github.com/nipreps/mriqc"
