@@ -28,6 +28,7 @@ from pathlib import Path
 import flyte
 import pytest
 from flyte.io import File
+from test_plot_mosaic import mosaic
 
 from mriqc_flyte.anat import anat_report
 from mriqc_flyte.main import collect_inputs
@@ -38,7 +39,7 @@ from mriqc_flyte.testing import baseline_node
 @pytest.mark.baseline
 def test_anat_report():
     conformed = baseline_node("run-1", "synthstrip_wf", "pre_clip")["inputs"]["in_file"]
-    head_mask = baseline_node("run-1", "synthstrip_wf", "synthstrip")["outputs"]["out_mask"]
+    brainmask = baseline_node("run-1", "synthstrip_wf", "synthstrip")["outputs"]["out_mask"]
 
     baseline = Path(os.getenv("MRIQC_FLYTE_BASELINE"))
 
@@ -48,9 +49,13 @@ def test_anat_report():
         anat_report,
         anat=inputs[0],
         in_ras=File.from_local_sync(conformed),
-        brainmask=File.from_local_sync(head_mask),
+        brainmask=File.from_local_sync(brainmask),
         settings=AnatSettings(synthstrip_model="model.pt"),
     ).outputs()[0]
 
-    assert os.path.exists(baseline / "run-1" / "work" / "reportlets" / outputs[0].relpath)
-    assert os.path.exists(baseline / "run-1" / "work" / "reportlets" / outputs[1].relpath)
+    reportlets = baseline / "run-1" / "work" / "reportlets"
+    assert sorted(r.relpath for r in outputs) == sorted(
+        str(p.relative_to(reportlets)) for p in reportlets.rglob("*.svg")
+    )
+    for reportlet in outputs:
+        assert mosaic(reportlet.svg.path) == mosaic(reportlets / reportlet.relpath)
