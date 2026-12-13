@@ -67,7 +67,22 @@ def test_anat_qc(baseline_settings):
     )
 
 
-def test_anat_qc_wiring_and_seeds(tmp_path, monkeypatch):
+def names(value):
+    """The value, with each file replaced by its name, so that arguments compare with ``==``."""
+    if isinstance(value, File):
+        return Path(value.path).name
+    if isinstance(value, list):
+        return [names(item) for item in value]
+    if isinstance(value, dict):
+        return {key: names(item) for key, item in value.items()}
+    if isinstance(value, (AnatInput, AnatSettings, SkullStrip, AirMasks, Segmentation, IQMFiles)):
+        return names(vars(value))
+    return value
+
+
+@pytest.mark.parametrize(("random_seed", "seeded"), [(42, True), (None, False)])
+def test_anat_qc_wiring_and_seeds(tmp_path, monkeypatch, random_seed, seeded):
+    """What each of the seven children receives, with all of them replaced, so CI runs it."""
     from mriqc_flyte import anat
 
     calls = {}
@@ -97,7 +112,7 @@ def test_anat_qc_wiring_and_seeds(tmp_path, monkeypatch):
                 inv_xfm=file("inv_xfm.nii.gz"),
                 report=file("report"),
             ),
-            tpms=[file("tpm")] * 3,
+            tpms=[file(f"tpm{i}.nii.gz") for i in range(3)],
         )
 
     async def fake_head_mask(**kwargs):
@@ -139,33 +154,54 @@ def test_anat_qc_wiring_and_seeds(tmp_path, monkeypatch):
         metadata={},
         entities={},
     )
-    # with random seed = 42
-    settings = AnatSettings(synthstrip_model="model.pt", random_seed=42)
-    ants_seed = settings.ants_seed
-    numpy_seed = settings.numpy_seed
+    # Test parallelization and set the seed of the parameterized test
+    settings = AnatSettings(synthstrip_model="model.pt", omp_nthreads=3, random_seed=random_seed)
 
-    flyte.run(anat_qc, anat=anatinput, settings=settings)
+    outputs = flyte.run(anat_qc, anat=anatinput, settings=settings).outputs()[0]
 
-    assert calls["conform"]["in_file"].path == str(tmp_path / "in_file.nii.gz")
-    assert calls["skullstrip"]["in_file"].path == str(tmp_path / "conformed.nii.gz")
-    assert calls["spatial_normalization"]["corrected"].path == str(tmp_path / "corrected.nii.gz")
-    assert calls["head_mask"]["corrected"].path == str(tmp_path / "corrected.nii.gz")
-    assert calls["air_masks"]["conformed"].path == str(tmp_path / "conformed.nii.gz")
-    assert calls["segment_tissues"]["denoised"].path == str(tmp_path / "denoised.nii.gz")
-    assert calls["compute_iqms"]["conformed"].path == str(tmp_path / "conformed.nii.gz")
-
-    # seeds
-    assert calls["spatial_normalization"]["settings"].random_seed == 42
-    assert calls["spatial_normalization"]["settings"].ants_seed == ants_seed
-    assert calls["head_mask"]["seed"] == numpy_seed
-    assert calls["segment_tissues"]["seeded"]
-
-    # run again with seed = None
-    settings = AnatSettings(synthstrip_model="model.pt", random_seed=None)
-    flyte.run(anat_qc, anat=anatinput, settings=settings)
-
-    # check seeds
-    assert calls["spatial_normalization"]["settings"].random_seed is None
-    assert calls["spatial_normalization"]["settings"].ants_seed is None
-    assert calls["head_mask"]["seed"] is None
-    assert not calls["segment_tissues"]["seeded"]
+    assert names(calls["conform"]) == {"in_file": "in_file.nii.gz"}
+    assert names(calls["skullstrip"]) == {
+        "in_file": "conformed.nii.gz",
+        "model": "model.pt",
+        "nthreads": 3,
+    }
+    assert names(calls["spatial_normalization"]) == {
+        "corrected": "corrected.nii.gz",
+        "mask": "mask.nii.gz",
+        "modality": "T2w",
+        "settings": names(settings),
+    }
+    assert names(calls["head_mask"]) == {
+        "corrected": "corrected.nii.gz",
+        "mask": "mask.nii.gz",
+        "tpms": ["tpm0.nii.gz", "tpm1.nii.gz", "tpm2.nii.gz"],
+        "seed": settings.numpy_seed,  # None without random_seed
+    }
+    assert names(calls["air_masks"]) == {
+        "conformed": "conformed.nii.gz",
+        "head_mask": "head_mask.nii.gz",
+        "fwd_xfm": "fwd_xfm.nii.gz",
+    }
+    assert names(calls["segment_tissues"]) == {
+        "denoised": "denoised.nii.gz",
+        "mask": "mask.nii.gz",
+        "tpms": ["tpm0.nii.gz", "tpm1.nii.gz", "tpm2.nii.gz"],
+        "nthreads": 3,
+        "seeded": seeded,
+    }
+    assert names(calls["compute_iqms"]) == {
+        "anat": names(anatinput),
+        "conformed": "conformed.nii.gz",
+        "skull": {"corrected": "corrected.nii.gz", "mask": "mask.nii.gz", "bias": "bias.nii.gz"},
+        "head_mask": "head_mask.nii.gz",
+        "air": {
+            "hat": "hat.nii.gz",
+            "air": "air.nii.gz",
+            "art": "art.nii.gz",
+            "rot": "rot.nii.gz",
+        },
+        "seg": {"segm": "segm.nii.gz", "pvms": ["pvm0.nii.gz", "pvm1.nii.gz", "pvm2.nii.gz"]},
+        "tpms": ["tpm0.nii.gz", "tpm1.nii.gz", "tpm2.nii.gz"],
+        "settings": names(settings),
+    }
+    assert names(outputs) == {"iqms": "iqms.parquet", "sidecar": "sidecar.json"}
