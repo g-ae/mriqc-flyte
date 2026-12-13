@@ -42,9 +42,7 @@ def test_anat_qc(baseline_settings):
     baseline = Path(os.getenv("MRIQC_FLYTE_BASELINE"))
     anat = anat_input_from_path(baseline / "bids", RELPATH)
 
-    outputs = (
-        flyte.run(anat_qc, anat=anat, settings=baseline_settings).outputs()[0].iqms
-    )
+    outputs = flyte.run(anat_qc, anat=anat, settings=baseline_settings).outputs()[0].iqms
 
     baseline_out_data_root = baseline / "run-1" / "out" / "sub-50137" / "anat"
     baseline_filename = "sub-50137_T1w+iqms"

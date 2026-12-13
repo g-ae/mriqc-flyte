@@ -32,7 +32,7 @@ import pytest
 from flyte.io import File
 
 from mriqc_flyte.main import collect_inputs, iqm_relpaths, main
-from mriqc_flyte.models import IQMFiles, anat_input_from_path, AnatQC
+from mriqc_flyte.models import AnatQC, IQMFiles, anat_input_from_path
 
 # What MRIQC takes from the dataset below, in the order collect_inputs() returns it
 TAKEN = [
@@ -163,9 +163,7 @@ def test_main(baseline_settings, tmp_path):
 
     flyte.run(main, inputs=inputs, settings=baseline_settings, output_dir=str(tmp_path))
 
-    assert sorted(
-        str(p.relative_to(tmp_path)) for p in tmp_path.rglob("*") if p.is_file()
-    ) == [
+    assert sorted(str(p.relative_to(tmp_path)) for p in tmp_path.rglob("*") if p.is_file()) == [
         "sub-50137/anat/sub-50137_T1w+iqms.json",
         "sub-50137/anat/sub-50137_T1w+iqms.parquet",
         "sub-50152/anat/sub-50152_T1w+iqms.json",
