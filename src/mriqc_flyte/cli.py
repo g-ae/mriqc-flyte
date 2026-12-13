@@ -22,16 +22,16 @@
 #
 """Entrypoint for the MRIQC Flyte CLI."""
 
-from pathlib import Path
 from itertools import chain
+from pathlib import Path
 
 import flyte
 import mriqc.cli.parser
+from mriqc import config
 
 from mriqc_flyte.main import main as mriqc_main
 from mriqc_flyte.models import AnatInput, anat_input_from_path
 from mriqc_flyte.settings import AnatSettings
-from mriqc import config
 
 
 def build_inputs(argv) -> tuple[list[AnatInput], AnatSettings]:
@@ -50,8 +50,7 @@ def build_inputs(argv) -> tuple[list[AnatInput], AnatSettings]:
     bids_dir = config.execution.bids_dir
 
     return [
-        anat_input_from_path(bids_dir, str(Path(path).relative_to(bids_dir)))
-        for path in dataset
+        anat_input_from_path(bids_dir, str(Path(path).relative_to(bids_dir))) for path in dataset
     ], AnatSettings.from_mriqc_config()
 
 
