@@ -176,6 +176,16 @@ class Normalization:
 
 
 @dataclass(frozen=True)
+class Reportlet:
+    """A _reportlet_ is a small, atomic report that shows a single thing."""
+
+    relpath: str
+    """Where the report expects the figure, under its ``reportlets/`` folder"""
+    svg: File
+    """The figure (SVG)"""
+
+
+@dataclass(frozen=True)
 class Mosaics:
     """The outputs of the ``PlotMosaic`` interface nodes"""
 

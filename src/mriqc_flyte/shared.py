@@ -30,7 +30,7 @@ from nipype.interfaces.ants import N4BiasFieldCorrection
 
 from mriqc_flyte._helpers import localize, new_workdir, run_interface, upload
 from mriqc_flyte.env import anat_env
-from mriqc_flyte.models import SkullStrip
+from mriqc_flyte.models import Reportlet, SkullStrip
 
 
 def n4_post_impl(in_file: str, mask: str, nthreads: int, cwd: str | Path) -> dict[str, str]:
@@ -187,6 +187,63 @@ async def estimate_fwhm(in_file: File, mask: File) -> list[float]:
     out = estimate_fwhm_impl(in_file, mask, cwd)
 
     return out
+
+
+def reportlet_impl(
+    in_file: str,
+    bids_relpath: str,
+    desc: str,
+    cwd: str | Path,
+    entities: dict[str, str] | None = None,
+) -> str:
+    """Copy a figure into ``<cwd>/reportlets``, named as MRIQC's ``ds_report_*`` nodes do.
+
+    MRIQC's ``DerivativesDataSink`` builds the name from the scan's BIDS name, ``desc`` and
+    the ``entities`` (dMRI adds ``bval``), in a ``figures`` folder: for
+    ``sub-50137/anat/sub-50137_T1w.nii.gz`` and ``desc="zoomed"``, it is
+    ``sub-50137/figures/sub-50137_desc-zoomed_T1w.svg``. The sink reads only the name of
+    ``bids_relpath``, so the scan need not be there.
+
+    Returns the copy's path relative to ``<cwd>/reportlets``.
+    """
+    from mriqc.interfaces import DerivativesDataSink
+
+    reportlets_path = Path(cwd) / "reportlets"
+
+    output = run_interface(
+        DerivativesDataSink(
+            base_directory=str(reportlets_path),
+            desc=desc,
+            datatype="figures",
+            allowed_entities=tuple(entities or {}),
+        ),
+        cwd=cwd,
+        in_file=in_file,
+        source_file=bids_relpath,
+        **(entities or {}),
+    )
+
+    return str(Path(output["out_file"]).relative_to(reportlets_path))
+
+
+@anat_env.task
+async def write_reportlet(
+    svg: File, bids_relpath: str, desc: str, entities: dict[str, str] | None = None
+) -> Reportlet:
+    """Name a figure of the report as MRIQC does (``ds_report_zoomed``, for example).
+
+    The sink copies the figure into a new folder of this task. Returns the copy, with its path
+    under the report's ``reportlets/`` folder.
+    """
+    (svg_path,) = await localize(svg)
+
+    cwd = new_workdir(tempfile.gettempdir(), "write_reportlet")
+
+    relpath = reportlet_impl(
+        in_file=svg_path, bids_relpath=bids_relpath, desc=desc, cwd=cwd, entities=entities
+    )
+
+    return Reportlet(relpath=relpath, svg=await upload(Path(cwd) / "reportlets" / relpath))
 
 
 def plot_mosaic_impl(
