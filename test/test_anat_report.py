@@ -20,9 +20,7 @@
 #
 #     https://www.nipreps.org/community/licensing/
 #
-"""Utility that skips `baseline` tests when the `MRIQC_FLYTE_BASELINE` environment
-variable is not defined, and skips `binaries` tests when `N4BiasFieldCorrection`
-is not on the `PATH`."""
+"""Test MRIQC's ``anat_report_wf``: the mosaics, saved as reportlets."""
 
 import os
 from pathlib import Path

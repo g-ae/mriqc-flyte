@@ -699,8 +699,8 @@ async def compute_iqms(
 
 @anat_env.task
 async def anat_qc(anat: AnatInput, settings: AnatSettings) -> AnatQC:
-    """Take one scan to its IQM files (MRIQC's ``anat_qc_workflow``, without the report and
-    upload nodes).
+    """Take one scan to its IQM files and its reportlets (MRIQC's ``anat_qc_workflow``,
+    without the upload node).
 
     The steps form a chain: ``conform``, ``skullstrip``, ``spatial_normalization`` and
     ``head_mask``, then ``air_masks`` and ``segment_tissues``, gathered because neither needs
@@ -791,7 +791,12 @@ async def anat_mosaics(in_ras: File, brainmask: File) -> Mosaics:
 async def anat_report(
     anat: AnatInput, in_ras: File, brainmask: File, settings: AnatSettings
 ) -> list[Reportlet]:
-    """ """
+    """Draw the two mosaics and save them as reportlets (MRIQC's ``anat_report_wf``, without
+    verbose reports).
+
+    Returns the reportlets of the zoomed mosaic and of the background one. ``settings`` is for
+    the verbose reportlets, which come later.
+    """
     mosaics = await anat_mosaics(in_ras, brainmask)
 
     zoomed, noise = await asyncio.gather(

@@ -197,5 +197,9 @@ class Mosaics:
 
 @dataclass(frozen=True)
 class AnatQC:
+    """The outputs of ``anat_qc``"""
+
     iqms: IQMFiles
+    """The IQM table and its sidecar (``compute_iqms``)"""
     reportlets: list[Reportlet]
+    """The figures of the visual report (``anat_report``)"""
