@@ -139,6 +139,10 @@ def test_anat_qc_wiring_and_seeds(tmp_path, monkeypatch, random_seed, seeded):
         calls["compute_iqms"] = kwargs
         return IQMFiles(iqms=file("iqms.parquet"), sidecar=file("sidecar.json"))
 
+    async def fake_upload_iqms(**kwargs):
+        calls["upload_iqms"] = kwargs
+        return "_id123"
+
     monkeypatch.setattr(anat, "conform", fake_conform)
     monkeypatch.setattr(anat, "skullstrip", fake_skullstrip)
     monkeypatch.setattr(anat, "spatial_normalization", fake_spatial_normalization)
@@ -146,6 +150,7 @@ def test_anat_qc_wiring_and_seeds(tmp_path, monkeypatch, random_seed, seeded):
     monkeypatch.setattr(anat, "air_masks", fake_air_masks)
     monkeypatch.setattr(anat, "segment_tissues", fake_segment_tissues)
     monkeypatch.setattr(anat, "compute_iqms", fake_compute_iqms)
+    monkeypatch.setattr(anat, "upload_iqms", fake_upload_iqms)
 
     anatinput = AnatInput(
         in_file=file("in_file.nii.gz"),
@@ -155,7 +160,12 @@ def test_anat_qc_wiring_and_seeds(tmp_path, monkeypatch, random_seed, seeded):
         entities={},
     )
     # Test parallelization and set the seed of the parameterized test
-    settings = AnatSettings(synthstrip_model="model.pt", omp_nthreads=3, random_seed=random_seed)
+    settings = AnatSettings(
+        synthstrip_model="model.pt",
+        omp_nthreads=3,
+        random_seed=random_seed,
+        no_sub=False,
+    )
 
     outputs = flyte.run(anat_qc, anat=anatinput, settings=settings).outputs()[0]
 
@@ -192,7 +202,11 @@ def test_anat_qc_wiring_and_seeds(tmp_path, monkeypatch, random_seed, seeded):
     assert names(calls["compute_iqms"]) == {
         "anat": names(anatinput),
         "conformed": "conformed.nii.gz",
-        "skull": {"corrected": "corrected.nii.gz", "mask": "mask.nii.gz", "bias": "bias.nii.gz"},
+        "skull": {
+            "corrected": "corrected.nii.gz",
+            "mask": "mask.nii.gz",
+            "bias": "bias.nii.gz",
+        },
         "head_mask": "head_mask.nii.gz",
         "air": {
             "hat": "hat.nii.gz",
@@ -200,8 +214,15 @@ def test_anat_qc_wiring_and_seeds(tmp_path, monkeypatch, random_seed, seeded):
             "art": "art.nii.gz",
             "rot": "rot.nii.gz",
         },
-        "seg": {"segm": "segm.nii.gz", "pvms": ["pvm0.nii.gz", "pvm1.nii.gz", "pvm2.nii.gz"]},
+        "seg": {
+            "segm": "segm.nii.gz",
+            "pvms": ["pvm0.nii.gz", "pvm1.nii.gz", "pvm2.nii.gz"],
+        },
         "tpms": ["tpm0.nii.gz", "tpm1.nii.gz", "tpm2.nii.gz"],
+        "settings": names(settings),
+    }
+    assert names(calls["upload_iqms"]) == {
+        "in_iqms": "iqms.parquet",
         "settings": names(settings),
     }
     assert names(outputs) == {"iqms": "iqms.parquet", "sidecar": "sidecar.json"}

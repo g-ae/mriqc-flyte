@@ -747,6 +747,9 @@ async def anat_qc(anat: AnatInput, settings: AnatSettings) -> IQMFiles:
         settings=settings,
     )
 
+    if not settings.no_sub:
+        await upload_iqms(in_iqms=iqmswf.iqms, settings=settings)
+
     return iqmswf
 
 
@@ -768,3 +771,40 @@ async def anat_mosaics(in_ras: File, brainmask: File) -> Mosaics:
     noise = plot_mosaic_impl(in_file=in_ras, cwd=noise_cwd, only_noise=True, cmap="viridis_r")
 
     return Mosaics(zoomed=await upload(zoomed), background=await upload(noise))
+
+
+def upload_iqms_impl(in_iqms, endpoint, auth_token, strict, cwd) -> str | None:
+    """
+    Sends anonymized IQMs to the MRIQC WebAPI (MRIQC's ``UploadIQMs`` node).
+
+    If ``strict``, the node raises an error on a failed upload.
+    Otherwise, it returns ``None`` if the token is missing and logs a warning.
+    """
+    from mriqc.interfaces import UploadIQMs
+
+    output = run_interface(
+        UploadIQMs(endpoint=endpoint, auth_token=auth_token, strict=strict),
+        cwd=cwd,
+        in_iqms=in_iqms,
+    )
+
+    return output["api_id"]
+
+
+@anat_env.task
+async def upload_iqms(in_iqms: File, settings: AnatSettings) -> str | None:
+    """
+    Sends anonymized IQMs to the MRIQC WebAPI (MRIQC's ``UploadIQMs`` node).
+    """
+    (in_iqms,) = await localize(in_iqms)
+
+    cwd = new_workdir(tempfile.gettempdir(), "UploadIQMs")
+    api_id = upload_iqms_impl(
+        in_iqms=in_iqms,
+        endpoint=settings.webapi_url,
+        auth_token=settings.webapi_token,
+        strict=settings.upload_strict,
+        cwd=cwd,
+    )
+
+    return api_id
