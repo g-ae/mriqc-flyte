@@ -75,7 +75,19 @@ def names(value):
         return [names(item) for item in value]
     if isinstance(value, dict):
         return {key: names(item) for key, item in value.items()}
-    if isinstance(value, (AnatInput, AnatSettings, SkullStrip, AirMasks, Segmentation, IQMFiles)):
+    if isinstance(
+        value,
+        (
+            AnatInput,
+            AnatSettings,
+            AnatQC,
+            SkullStrip,
+            AirMasks,
+            Segmentation,
+            IQMFiles,
+            Reportlet,
+        ),
+    ):
         return names(vars(value))
     return value
 
@@ -143,6 +155,13 @@ def test_anat_qc_wiring_and_seeds(tmp_path, monkeypatch, random_seed, seeded):
         calls["upload_iqms"] = kwargs
         return "_id123"
 
+    async def fake_anat_report(**kwargs):
+        calls["anat_report"] = kwargs
+        return [
+            Reportlet(relpath="relpath/zoomed.svg", svg=file("zoomed.svg")),
+            Reportlet(relpath="relpath/background.svg", svg=file("background.svg")),
+        ]
+
     monkeypatch.setattr(anat, "conform", fake_conform)
     monkeypatch.setattr(anat, "skullstrip", fake_skullstrip)
     monkeypatch.setattr(anat, "spatial_normalization", fake_spatial_normalization)
@@ -151,6 +170,7 @@ def test_anat_qc_wiring_and_seeds(tmp_path, monkeypatch, random_seed, seeded):
     monkeypatch.setattr(anat, "segment_tissues", fake_segment_tissues)
     monkeypatch.setattr(anat, "compute_iqms", fake_compute_iqms)
     monkeypatch.setattr(anat, "upload_iqms", fake_upload_iqms)
+    monkeypatch.setattr(anat, "anat_report", fake_anat_report)
 
     anatinput = AnatInput(
         in_file=file("in_file.nii.gz"),
@@ -221,6 +241,13 @@ def test_anat_qc_wiring_and_seeds(tmp_path, monkeypatch, random_seed, seeded):
         "tpms": ["tpm0.nii.gz", "tpm1.nii.gz", "tpm2.nii.gz"],
         "settings": names(settings),
     }
+    assert names(calls["anat_report"]) == {
+        "anat": names(anatinput),
+        "in_ras": "conformed.nii.gz",
+        "brainmask": "mask.nii.gz",
+        "settings": names(settings),
+    }
+
     uploaded = None if no_sub else {"in_iqms": "iqms.parquet", "settings": names(settings)}
     assert names(calls.get("upload_iqms")) == uploaded
     assert names(outputs) == {"iqms": "iqms.parquet", "sidecar": "sidecar.json"}

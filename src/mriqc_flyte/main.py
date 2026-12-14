@@ -85,9 +85,11 @@ async def main(inputs: list[AnatInput], settings: AnatSettings, output_dir: str)
     If running remotely, the task does not have access to the host's file system,
     so a file copy is not doable and the ``output_dir`` parameter is ignored.
     """
-    iqm_files = await asyncio.gather(
+    outputs = await asyncio.gather(
         *[anat_qc(anat=anatinput, settings=settings) for anatinput in inputs]
     )
+
+    iqm_files = [out.iqms for out in outputs]
 
     # copy result files to output_dir only if running locally
     if flyte.ctx().mode == "local":

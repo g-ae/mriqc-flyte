@@ -45,16 +45,23 @@ from mriqc_flyte.models import (
     QI2,
     AirMasks,
     AnatInput,
+    AnatQC,
     HeadMask,
     IQMFiles,
     Mosaics,
     Normalization,
     Registration,
+    Reportlet,
     Segmentation,
     SkullStrip,
 )
 from mriqc_flyte.settings import AnatSettings
-from mriqc_flyte.shared import estimate_fwhm, plot_mosaic_impl, skullstrip
+from mriqc_flyte.shared import (
+    estimate_fwhm,
+    plot_mosaic_impl,
+    skullstrip,
+    write_reportlet,
+)
 
 
 def conform_impl(in_file: str, cwd: str | Path) -> str:
@@ -691,9 +698,9 @@ async def compute_iqms(
 
 
 @anat_env.task
-async def anat_qc(anat: AnatInput, settings: AnatSettings) -> IQMFiles:
-    """Take one scan to its IQM files (MRIQC's ``anat_qc_workflow``, without the report and
-    upload nodes).
+async def anat_qc(anat: AnatInput, settings: AnatSettings) -> AnatQC:
+    """Take one scan to its IQM files and its reportlets (MRIQC's ``anat_qc_workflow``,
+    without the upload node).
 
     The steps form a chain: ``conform``, ``skullstrip``, ``spatial_normalization`` and
     ``head_mask``, then ``air_masks`` and ``segment_tissues``, gathered because neither needs
@@ -750,7 +757,17 @@ async def anat_qc(anat: AnatInput, settings: AnatSettings) -> IQMFiles:
     if not settings.no_sub:
         await upload_iqms(in_iqms=iqmswf.iqms, settings=settings)
 
-    return iqmswf
+    reportlets = await anat_report(
+        anat=anat,
+        in_ras=conformed,
+        brainmask=skull.mask,
+        settings=settings,
+    )
+
+    return AnatQC(
+        iqms=iqmswf,
+        reportlets=reportlets,
+    )
 
 
 @anat_env.task
@@ -815,3 +832,31 @@ async def upload_iqms(in_iqms: File, settings: AnatSettings) -> str | None:
     )
 
     return api_id
+
+
+@anat_env.task
+async def anat_report(
+    anat: AnatInput, in_ras: File, brainmask: File, settings: AnatSettings
+) -> list[Reportlet]:
+    """Draw the two mosaics and save them as reportlets (MRIQC's ``anat_report_wf``, without
+    verbose reports).
+
+    Returns the reportlets of the zoomed mosaic and of the background one. ``settings`` is for
+    the verbose reportlets, which come later.
+    """
+    mosaics = await anat_mosaics(in_ras, brainmask)
+
+    zoomed, noise = await asyncio.gather(
+        write_reportlet(
+            svg=mosaics.zoomed,
+            bids_relpath=anat.bids_relpath,
+            desc="zoomed",
+        ),
+        write_reportlet(
+            svg=mosaics.background,
+            bids_relpath=anat.bids_relpath,
+            desc="background",
+        ),
+    )
+
+    return [zoomed, noise]
