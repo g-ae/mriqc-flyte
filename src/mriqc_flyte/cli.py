@@ -45,7 +45,6 @@ def build_inputs(argv: list[str] | None) -> tuple[list[AnatInput], AnatSettings]
         chain(
             config.workflow.inputs.get("t1w", []),
             config.workflow.inputs.get("t2w", []),
-            config.workflow.inputs.get("flair", []),
         )
     )
 
