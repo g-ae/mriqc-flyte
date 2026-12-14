@@ -49,10 +49,11 @@ def build_inputs(argv: list[str] | None) -> tuple[list[AnatInput], AnatSettings]
         )
     )
 
-    bids_dir = config.execution.bids_dir
+    layout = config.execution.layout
 
     return [
-        anat_input_from_path(bids_dir, str(Path(path).relative_to(bids_dir))) for path in dataset
+        anat_input_from_path(layout.root, str(Path(path).relative_to(layout.root)), layout)
+        for path in dataset
     ], AnatSettings.from_mriqc_config()
 
 
