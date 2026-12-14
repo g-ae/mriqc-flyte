@@ -164,7 +164,7 @@ def test_anat_qc_wiring_and_seeds(tmp_path, monkeypatch, random_seed, seeded):
         synthstrip_model="model.pt",
         omp_nthreads=3,
         random_seed=random_seed,
-        no_sub=False,
+        no_sub=no_sub,
     )
 
     outputs = flyte.run(anat_qc, anat=anatinput, settings=settings).outputs()[0]
@@ -221,8 +221,6 @@ def test_anat_qc_wiring_and_seeds(tmp_path, monkeypatch, random_seed, seeded):
         "tpms": ["tpm0.nii.gz", "tpm1.nii.gz", "tpm2.nii.gz"],
         "settings": names(settings),
     }
-    assert names(calls["upload_iqms"]) == {
-        "in_iqms": "iqms.parquet",
-        "settings": names(settings),
-    }
+    uploaded = None if no_sub else {"in_iqms": "iqms.parquet", "settings": names(settings)}
+    assert names(calls.get("upload_iqms")) == uploaded
     assert names(outputs) == {"iqms": "iqms.parquet", "sidecar": "sidecar.json"}
