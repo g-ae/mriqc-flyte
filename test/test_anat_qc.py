@@ -56,9 +56,7 @@ def test_anat_qc(baseline_settings):
     baseline = Path(os.getenv("MRIQC_FLYTE_BASELINE"))
     anat = anat_input_from_path(baseline / "bids", RELPATH)
 
-    outputs = (
-        flyte.run(anat_qc, anat=anat, settings=baseline_settings).outputs()[0].iqms
-    )
+    outputs = flyte.run(anat_qc, anat=anat, settings=baseline_settings).outputs()[0].iqms
 
     baseline_out_data_root = baseline / "run-1" / "out" / "sub-50137" / "anat"
     baseline_filename = "sub-50137_T1w+iqms"
@@ -147,9 +145,7 @@ def test_anat_qc_wiring_and_seeds(tmp_path, monkeypatch, random_seed, seeded, no
             segm=file("segm.nii.gz"),
             pvms=[file(f"pvm{i}.nii.gz") for i in range(3)],
         ),
-        "compute_iqms": IQMFiles(
-            iqms=file("iqms.parquet"), sidecar=file("sidecar.json")
-        ),
+        "compute_iqms": IQMFiles(iqms=file("iqms.parquet"), sidecar=file("sidecar.json")),
         "upload_iqms": "_id123",
         "anat_report": [
             Reportlet(relpath="relpath/zoomed.svg", svg=file("zoomed.svg")),
@@ -235,9 +231,7 @@ def test_anat_qc_wiring_and_seeds(tmp_path, monkeypatch, random_seed, seeded, no
         "settings": names(settings),
     }
 
-    uploaded = (
-        None if no_sub else {"in_iqms": "iqms.parquet", "settings": names(settings)}
-    )
+    uploaded = None if no_sub else {"in_iqms": "iqms.parquet", "settings": names(settings)}
     assert names(calls.get("upload_iqms")) == uploaded
     assert names(outputs) == {
         "iqms": {"iqms": "iqms.parquet", "sidecar": "sidecar.json"},
