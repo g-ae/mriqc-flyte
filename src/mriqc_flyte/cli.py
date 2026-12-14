@@ -48,6 +48,10 @@ def build_inputs(argv: list[str] | None) -> tuple[list[AnatInput], AnatSettings]
         )
     )
 
+    # MRIQC also selects bold, dwi and FLAIR scans, which the port can't process yet
+    if skipped := sorted(config.workflow.inputs.keys() - {"t1w", "t2w"}):
+        config.loggers.cli.warning("mriqc-flyte skips the scans of %s.", ", ".join(skipped))
+
     layout = config.execution.layout
 
     return [
