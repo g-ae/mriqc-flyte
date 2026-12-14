@@ -31,15 +31,24 @@ from mriqc_flyte.cli import build_inputs
 
 
 @pytest.mark.baseline
-def test_build_inputs(tmp_path):
-    baseline = os.getenv("MRIQC_FLYTE_BASELINE")
+@pytest.mark.parametrize("link", [False, True])
+def test_build_inputs(tmp_path, monkeypatch, link):
+    bids = Path(os.getenv("MRIQC_FLYTE_BASELINE")) / "bids"
+    if link:
+        (tmp_path / "bids").symlink_to(bids)
+        bids = tmp_path / "bids"
+
+    # With --random-seed, parse_args() exports ANTS_RANDOM_SEED to the whole process: setting
+    # it here makes monkeypatch remove it after the test
+    monkeypatch.setenv("ANTS_RANDOM_SEED", "")
 
     argv = [
-        str(Path(baseline) / "bids"),
+        str(bids),
         str(tmp_path),
         "participant",
         "-m",
         "T1w",
+        "--no-sub",
         "--participant-label",
         "50137",
         "--random-seed",
