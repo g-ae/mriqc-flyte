@@ -34,8 +34,10 @@ from mriqc_flyte.models import AnatInput, anat_input_from_path
 from mriqc_flyte.settings import AnatSettings
 
 
-def build_inputs(argv) -> tuple[list[AnatInput], AnatSettings]:
-    """Builds the inputs for the MRIQC Flyte CLI."""
+def build_inputs(argv: list[str] | None) -> tuple[list[AnatInput], AnatSettings]:
+    """Parse ``argv`` as MRIQC does, then build an ``AnatInput`` for each T1w and T2w scan it
+    selects, and the settings from ``mriqc.config``. Other modalities get a warning.
+    """
 
     mriqc.cli.parser.parse_args(argv)
 
@@ -54,7 +56,7 @@ def build_inputs(argv) -> tuple[list[AnatInput], AnatSettings]:
     ], AnatSettings.from_mriqc_config()
 
 
-def main(argv=None):
+def main(argv: list[str] | None = None) -> None:
     """Main entrypoint for the MRIQC Flyte CLI."""
     flyte.init()
     inputs, settings = build_inputs(argv)
