@@ -33,10 +33,12 @@ from mriqc_flyte.anat import anat_qc
 from mriqc_flyte.models import (
     AirMasks,
     AnatInput,
+    AnatQC,
     HeadMask,
     IQMFiles,
     Normalization,
     Registration,
+    Reportlet,
     Segmentation,
     SkullStrip,
     anat_input_from_path,
@@ -92,8 +94,10 @@ def names(value):
     return value
 
 
-@pytest.mark.parametrize(("random_seed", "seeded"), [(42, True), (None, False)])
-def test_anat_qc_wiring_and_seeds(tmp_path, monkeypatch, random_seed, seeded):
+@pytest.mark.parametrize(
+    ("random_seed", "seeded", "no_sub"), [(42, True, True), (None, False, False)]
+)
+def test_anat_qc_wiring_and_seeds(tmp_path, monkeypatch, random_seed, seeded, no_sub):
     """What each of the seven children receives, with all of them replaced, so CI runs it."""
     from mriqc_flyte import anat
 
