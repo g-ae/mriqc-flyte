@@ -56,7 +56,9 @@ def test_anat_qc(baseline_settings):
     baseline = Path(os.getenv("MRIQC_FLYTE_BASELINE"))
     anat = anat_input_from_path(baseline / "bids", RELPATH)
 
-    outputs = flyte.run(anat_qc, anat=anat, settings=baseline_settings).outputs()[0]
+    outputs = (
+        flyte.run(anat_qc, anat=anat, settings=baseline_settings).outputs()[0].iqms
+    )
 
     baseline_out_data_root = baseline / "run-1" / "out" / "sub-50137" / "anat"
     baseline_filename = "sub-50137_T1w+iqms"
@@ -98,7 +100,7 @@ def names(value):
     ("random_seed", "seeded", "no_sub"), [(42, True, True), (None, False, False)]
 )
 def test_anat_qc_wiring_and_seeds(tmp_path, monkeypatch, random_seed, seeded, no_sub):
-    """What each of the seven children receives, with all of them replaced, so CI runs it."""
+    """What each of the nine children receives, with all of them replaced, so CI runs it."""
     from mriqc_flyte import anat
 
     calls = {}
@@ -108,73 +110,54 @@ def test_anat_qc_wiring_and_seeds(tmp_path, monkeypatch, random_seed, seeded, no
         path.touch()
         return File.from_local_sync(str(path))
 
-    async def fake_conform(**kwargs):
-        calls["conform"] = kwargs
-        return file("conformed.nii.gz")
+    def fake(name, result):
+        """A stand-in for the child ``name``: it records its arguments and returns ``result``."""
 
-    async def fake_skullstrip(**kwargs):
-        calls["skullstrip"] = kwargs
-        return SkullStrip(
+        async def child(**kwargs):
+            calls[name] = kwargs
+            return result
+
+        return child
+
+    results = {
+        "conform": file("conformed.nii.gz"),
+        "skullstrip": SkullStrip(
             corrected=file("corrected.nii.gz"),
             mask=file("mask.nii.gz"),
             bias=file("bias.nii.gz"),
-        )
-
-    async def fake_spatial_normalization(**kwargs):
-        calls["spatial_normalization"] = kwargs
-        return Normalization(
+        ),
+        "spatial_normalization": Normalization(
             xfm=Registration(
                 fwd_xfm=file("fwd_xfm.nii.gz"),
                 inv_xfm=file("inv_xfm.nii.gz"),
                 report=file("report"),
             ),
             tpms=[file(f"tpm{i}.nii.gz") for i in range(3)],
-        )
-
-    async def fake_head_mask(**kwargs):
-        calls["head_mask"] = kwargs
-        return HeadMask(head_mask=file("head_mask.nii.gz"), denoised=file("denoised.nii.gz"))
-
-    async def fake_air_masks(**kwargs):
-        calls["air_masks"] = kwargs
-        return AirMasks(
+        ),
+        "head_mask": HeadMask(
+            head_mask=file("head_mask.nii.gz"), denoised=file("denoised.nii.gz")
+        ),
+        "air_masks": AirMasks(
             hat=file("hat.nii.gz"),
             air=file("air.nii.gz"),
             art=file("art.nii.gz"),
             rot=file("rot.nii.gz"),
-        )
-
-    async def fake_segment_tissues(**kwargs):
-        calls["segment_tissues"] = kwargs
-        return Segmentation(
+        ),
+        "segment_tissues": Segmentation(
             segm=file("segm.nii.gz"),
             pvms=[file(f"pvm{i}.nii.gz") for i in range(3)],
-        )
-
-    async def fake_compute_iqms(**kwargs):
-        calls["compute_iqms"] = kwargs
-        return IQMFiles(iqms=file("iqms.parquet"), sidecar=file("sidecar.json"))
-
-    async def fake_upload_iqms(**kwargs):
-        calls["upload_iqms"] = kwargs
-        return "_id123"
-
-    async def fake_anat_report(**kwargs):
-        calls["anat_report"] = kwargs
-        return [
+        ),
+        "compute_iqms": IQMFiles(
+            iqms=file("iqms.parquet"), sidecar=file("sidecar.json")
+        ),
+        "upload_iqms": "_id123",
+        "anat_report": [
             Reportlet(relpath="relpath/zoomed.svg", svg=file("zoomed.svg")),
             Reportlet(relpath="relpath/background.svg", svg=file("background.svg")),
-        ]
-
-    monkeypatch.setattr(anat, "conform", fake_conform)
-    monkeypatch.setattr(anat, "skullstrip", fake_skullstrip)
-    monkeypatch.setattr(anat, "spatial_normalization", fake_spatial_normalization)
-    monkeypatch.setattr(anat, "head_mask", fake_head_mask)
-    monkeypatch.setattr(anat, "air_masks", fake_air_masks)
-    monkeypatch.setattr(anat, "segment_tissues", fake_segment_tissues)
-    monkeypatch.setattr(anat, "compute_iqms", fake_compute_iqms)
-    monkeypatch.setattr(anat, "upload_iqms", fake_upload_iqms)
-    monkeypatch.setattr(anat, "anat_report", fake_anat_report)
+        ],
+    }
+    for name, result in results.items():
+        monkeypatch.setattr(anat, name, fake(name, result))
 
     anatinput = AnatInput(
         in_file=file("in_file.nii.gz"),
@@ -252,6 +235,20 @@ def test_anat_qc_wiring_and_seeds(tmp_path, monkeypatch, random_seed, seeded, no
         "settings": names(settings),
     }
 
-    uploaded = None if no_sub else {"in_iqms": "iqms.parquet", "settings": names(settings)}
+    uploaded = (
+        None if no_sub else {"in_iqms": "iqms.parquet", "settings": names(settings)}
+    )
     assert names(calls.get("upload_iqms")) == uploaded
-    assert names(outputs) == {"iqms": "iqms.parquet", "sidecar": "sidecar.json"}
+    assert names(outputs) == {
+        "iqms": {"iqms": "iqms.parquet", "sidecar": "sidecar.json"},
+        "reportlets": [
+            {
+                "relpath": "relpath/zoomed.svg",
+                "svg": "zoomed.svg",
+            },
+            {
+                "relpath": "relpath/background.svg",
+                "svg": "background.svg",
+            },
+        ],
+    }
