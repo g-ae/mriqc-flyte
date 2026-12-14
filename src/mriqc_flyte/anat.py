@@ -773,12 +773,16 @@ async def anat_mosaics(in_ras: File, brainmask: File) -> Mosaics:
     return Mosaics(zoomed=await upload(zoomed), background=await upload(noise))
 
 
-def upload_iqms_impl(in_iqms, endpoint, auth_token, strict, cwd) -> str | None:
-    """
-    Sends anonymized IQMs to the MRIQC WebAPI (MRIQC's ``UploadIQMs`` node).
+def upload_iqms_impl(
+    in_iqms: str, endpoint: str, auth_token: str, strict: bool, cwd: str | Path
+) -> str | None:
+    """Post the IQMs to the MRIQC Web API (MRIQC's ``UploadIQMs`` node); return the record's id.
 
-    If ``strict``, the node raises an error on a failed upload.
-    Otherwise, it returns ``None`` if the token is missing and logs a warning.
+    ``UploadIQMs`` reads the metadata from the sidecar next to ``in_iqms`` (the same name,
+    ending in ``.json``), keeps the whitelisted fields, hashes the subject and session IDs, and
+    posts to ``<endpoint>/<modality>``. With an empty endpoint or token, nothing is posted.
+    That, like any failed upload, logs a warning and returns ``None``, or raises a
+    ``RuntimeError`` if ``strict``.
     """
     from mriqc.interfaces import UploadIQMs
 
@@ -793,8 +797,11 @@ def upload_iqms_impl(in_iqms, endpoint, auth_token, strict, cwd) -> str | None:
 
 @anat_env.task
 async def upload_iqms(in_iqms: File, settings: AnatSettings) -> str | None:
-    """
-    Sends anonymized IQMs to the MRIQC WebAPI (MRIQC's ``UploadIQMs`` node).
+    """Post the IQMs with ``upload_iqms_impl`` and the settings' endpoint, token and ``strict``.
+
+    ``UploadIQMs`` finds the sidecar next to the table because Flyte's local mode leaves both
+    where ``write_iqms`` wrote them. On a cluster, ``in_iqms`` would download alone, and the
+    task would need the sidecar as an input too.
     """
     (in_iqms,) = await localize(in_iqms)
 

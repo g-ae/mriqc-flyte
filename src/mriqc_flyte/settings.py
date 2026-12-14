@@ -55,13 +55,13 @@ class AnatSettings:
     random_seed: int | None = None
     """Replaces ``config.seeds.master``."""
     no_sub: bool = True
-    """Turn off submission of anonymized quality metrics to Web API."""
+    """Replaces ``config.execution.no_sub``, but ``True`` by default so that tests never upload."""
     webapi_url: str = "https://mriqc.nimh.nih.gov:443/api/v1"
-    """IP address where the MRIQC WebAPI is listening."""
+    """Replaces ``config.execution.webapi_url``."""
     webapi_token: str = "<secret_token>"
-    """Authorization token for the WebAPI service."""
+    """Replaces ``config.execution.webapi_token``."""
     upload_strict: bool = False
-    """Workflow will crash if upload is not successful."""
+    """Replaces ``config.execution.upload_strict``."""
 
     @property
     def ants_seed(self) -> int | None:
