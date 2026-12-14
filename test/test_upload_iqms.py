@@ -76,7 +76,7 @@ def test_upload_iqms_500(monkeypatch, tmp_path, iqms):
     def fake_post(url, headers, data, timeout):
         call_data["url"] = url
         call_data["headers"] = headers
-        return SimpleNamespace(status_code=500, text="", json=JSON)
+        return SimpleNamespace(status_code=500, text="", json=lambda: {"_status": "ERR"})
 
     monkeypatch.setattr(requests, "post", fake_post)
 
@@ -89,7 +89,7 @@ def test_upload_iqms_500(monkeypatch, tmp_path, iqms):
         cwd=tmp_path,
     )
 
-    assert res == _ID
+    assert res is None
     assert call_data["url"] == settings.webapi_url + "/T1w"
     assert call_data["headers"]["Authorization"] == settings.webapi_token
 
@@ -133,6 +133,7 @@ def test_upload_iqms_empty_token(monkeypatch, tmp_path, iqms):
     )
 
     assert res is None
+    assert call_data == {}  # nothing was posted
 
 
 def test_upload_iqms_empty_token_strict(monkeypatch, tmp_path, iqms):
@@ -155,3 +156,4 @@ def test_upload_iqms_empty_token_strict(monkeypatch, tmp_path, iqms):
             strict=settings.upload_strict,
             cwd=tmp_path,
         )
+    assert call_data == {}
