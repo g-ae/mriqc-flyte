@@ -53,6 +53,8 @@ def test_build_inputs(tmp_path, monkeypatch, link):
         "50137",
         "--random-seed",
         "42",
+        "-w",
+        str(tmp_path / "work"),
     ]
 
     inputs, settings = build_inputs(argv)
