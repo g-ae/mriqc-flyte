@@ -754,6 +754,9 @@ async def anat_qc(anat: AnatInput, settings: AnatSettings) -> AnatQC:
         settings=settings,
     )
 
+    if not settings.no_sub:
+        await upload_iqms(in_iqms=iqmswf.iqms, settings=settings)
+
     reportlets = await anat_report(
         anat=anat,
         in_ras=conformed,
@@ -785,6 +788,50 @@ async def anat_mosaics(in_ras: File, brainmask: File) -> Mosaics:
     noise = plot_mosaic_impl(in_file=in_ras, cwd=noise_cwd, only_noise=True, cmap="viridis_r")
 
     return Mosaics(zoomed=await upload(zoomed), background=await upload(noise))
+
+
+def upload_iqms_impl(
+    in_iqms: str, endpoint: str, auth_token: str, strict: bool, cwd: str | Path
+) -> str | None:
+    """Post the IQMs to the MRIQC Web API (MRIQC's ``UploadIQMs`` node); return the record's id.
+
+    ``UploadIQMs`` reads the metadata from the sidecar next to ``in_iqms`` (the same name,
+    ending in ``.json``), keeps the whitelisted fields, hashes the subject and session IDs, and
+    posts to ``<endpoint>/<modality>``. With an empty endpoint or token, nothing is posted.
+    That, like any failed upload, logs a warning and returns ``None``, or raises a
+    ``RuntimeError`` if ``strict``.
+    """
+    from mriqc.interfaces import UploadIQMs
+
+    output = run_interface(
+        UploadIQMs(endpoint=endpoint, auth_token=auth_token, strict=strict),
+        cwd=cwd,
+        in_iqms=in_iqms,
+    )
+
+    return output["api_id"]
+
+
+@anat_env.task
+async def upload_iqms(in_iqms: File, settings: AnatSettings) -> str | None:
+    """Post the IQMs with ``upload_iqms_impl`` and the settings' endpoint, token and ``strict``.
+
+    ``UploadIQMs`` finds the sidecar next to the table because Flyte's local mode leaves both
+    where ``write_iqms`` wrote them. On a cluster, ``in_iqms`` would download alone, and the
+    task would need the sidecar as an input too.
+    """
+    (in_iqms,) = await localize(in_iqms)
+
+    cwd = new_workdir(tempfile.gettempdir(), "UploadIQMs")
+    api_id = upload_iqms_impl(
+        in_iqms=in_iqms,
+        endpoint=settings.webapi_url,
+        auth_token=settings.webapi_token,
+        strict=settings.upload_strict,
+        cwd=cwd,
+    )
+
+    return api_id
 
 
 @anat_env.task

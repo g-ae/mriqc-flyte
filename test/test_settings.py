@@ -49,6 +49,10 @@ def test_from_mriqc_config(monkeypatch):
     monkeypatch.setattr(config.environment, "synthstrip_path", model)
     monkeypatch.setattr(config.execution, "dsname", "nametest")
     monkeypatch.setattr(config.seeds, "master", 42)
+    monkeypatch.setattr(config.execution, "no_sub", False)
+    monkeypatch.setattr(config.execution, "webapi_url", "https://example.org/api/v1")
+    monkeypatch.setattr(config.execution, "webapi_token", "abc123")
+    monkeypatch.setattr(config.execution, "upload_strict", True)
 
     settings = AnatSettings.from_mriqc_config()
     assert settings.template_id == "abc"
@@ -58,6 +62,10 @@ def test_from_mriqc_config(monkeypatch):
     assert settings.synthstrip_model == str(model)
     assert settings.dsname == "nametest"
     assert settings.random_seed == 42
+    assert not settings.no_sub
+    assert settings.webapi_url == "https://example.org/api/v1"
+    assert settings.webapi_token == "abc123"
+    assert settings.upload_strict
 
 
 def test_default_settings():
@@ -72,6 +80,7 @@ def test_default_settings():
 
     assert settings.ants_seed is None
     assert settings.numpy_seed is None
+    assert settings.no_sub
 
 
 def test_flavor():

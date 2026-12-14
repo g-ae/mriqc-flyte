@@ -54,6 +54,14 @@ class AnatSettings:
     """Replaces ``config.execution.dsname``."""
     random_seed: int | None = None
     """Replaces ``config.seeds.master``."""
+    no_sub: bool = True
+    """Replaces ``config.execution.no_sub``, but ``True`` by default so that tests never upload."""
+    webapi_url: str = "https://mriqc.nimh.nih.gov:443/api/v1"
+    """Replaces ``config.execution.webapi_url``."""
+    webapi_token: str = "<secret_token>"
+    """Replaces ``config.execution.webapi_token``."""
+    upload_strict: bool = False
+    """Replaces ``config.execution.upload_strict``."""
 
     @property
     def ants_seed(self) -> int | None:
@@ -93,4 +101,8 @@ class AnatSettings:
             synthstrip_model=str(config.environment.synthstrip_path),
             dsname=config.execution.dsname,
             random_seed=config.seeds.master,
+            no_sub=config.execution.no_sub,
+            webapi_url=config.execution.webapi_url,
+            webapi_token=config.execution.webapi_token,
+            upload_strict=config.execution.upload_strict,
         )
