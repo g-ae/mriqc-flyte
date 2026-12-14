@@ -177,6 +177,43 @@ above:
    df = pd.read_parquet("/out/sub-50137/anat/sub-50137_T1w+iqms.parquet")
    print(df.head())
 
+Messages you can ignore
+~~~~~~~~~~~~~~~~~~~~~~~
+
+Some nodes in this workflow output information to the console, here are some that you may ignore:
+
+- Any ``INFO`` log, example:
+
+.. code-block:: text
+
+   INFO     | nipype.interface | stdout 2026-12-13T09:58:08.537620:Masked image saved to: clipped_corrected_desc-brain.nii.gz
+
+- ``SyntaxWarning``:
+
+.. code-block:: text
+
+   /app/.pixi/envs/mriqc/lib/python3.13/site-packages/svgutils/compose.py:379: SyntaxWarning: invalid escape sequence '\.'
+   m = re.match("([0-9]+\.?[0-9]*)([a-z]+)", measure)
+
+- nipype interface warnings
+
+.. code-block:: text
+
+   WARNING  | nipype.interface | Estimated signal variation in the background was too small (MAD=0.0, sigma=29.0423)
+
+
+Known differences from MRIQC
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Some differences from MRIQC are by design:
+
+- Human scans only
+- ``T1w`` and ``T2w`` only: MRIQC 26.1 also accepts ``FLAIR`` images.
+- Local mode only
+- No HTML report
+
+Check `docs/parity-smri.md <docs/parity-smri.md>`__ for a comparison on the results on the test ``T1w`` images.
+
 Contributing
 ------------
 See `CONTRIBUTING.md <CONTRIBUTING.md>`__. This project follows the
