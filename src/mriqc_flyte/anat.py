@@ -873,7 +873,7 @@ def individual_report_impl(
     cwd: str | Path,
     iqms_parquet: str,
     iqms_sidecar: str,
-    reportlets: list[str],
+    reportlets: dict[str, str],
     dsname: str,
 ) -> str:
     """
@@ -907,13 +907,11 @@ def individual_report_impl(
     from mriqc.reports.individual import _single_report
 
     bids_relpath = Path(bids_relpath)
-    figures_relpath = Path(str(bids_relpath.parent).replace("anat", "figures"))
 
     # needed folders
     cwd = Path(cwd)
     (cwd / "bids" / bids_relpath.parent).mkdir(parents=True, exist_ok=True)
     (cwd / "out" / bids_relpath.parent).mkdir(parents=True, exist_ok=True)
-    (cwd / "work" / "reportlets" / figures_relpath).mkdir(parents=True, exist_ok=True)
 
     config.execution.bids_dir = cwd / "bids"
     config.execution.output_dir = cwd / "out"
@@ -940,9 +938,10 @@ def individual_report_impl(
     )
 
     # copy reportlets
-    for r in reportlets:
-        filename = r.split("/")[-1]
-        shutil.copyfile(r, config.execution.work_dir / "reportlets" / figures_relpath / filename)
+    for relpath, svg in reportlets.items():
+        target = config.execution.work_dir / "reportlets" / relpath
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(svg, target)
 
     return _single_report(config.execution.bids_dir / bids_relpath)
 
@@ -966,7 +965,7 @@ async def individual_report(
         cwd=cwd,
         iqms_parquet=parquet,
         iqms_sidecar=json,
-        reportlets=reps,
+        reportlets={r.relpath: svg for r, svg in zip(reportlets, reps, strict=True)},
         dsname=settings.dsname,
     )
 

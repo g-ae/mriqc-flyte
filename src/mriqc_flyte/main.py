@@ -146,7 +146,7 @@ async def main(inputs: list[AnatInput], settings: AnatSettings, output_dir: str)
 
                 current_reportlets.append(
                     Reportlet(
-                        relpath=str(filename.parent),
+                        relpath=reportlets[reportlet_index].relpath,
                         svg=File.from_local_sync(filename),
                     )
                 )

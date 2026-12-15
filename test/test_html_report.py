@@ -43,7 +43,10 @@ def test_html_report(tmp_path):
 
     test_input = [c for c in collected if c.entities["subject"] == "50137"][0]
 
-    reportlets = [str(r) for r in list((run1 / "work" / "reportlets").rglob("*.svg"))]
+    reportlets = {
+        str(svg.relative_to(run1 / "work" / "reportlets")): str(svg)
+        for svg in (run1 / "work" / "reportlets").rglob("*.svg")
+    }
 
     relpath = test_input.bids_relpath
 
