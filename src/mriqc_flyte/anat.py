@@ -956,7 +956,7 @@ async def individual_report(anat: AnatInput, iqms: IQMFiles, reportlets: list[Re
 
     report = individual_report_impl(
         in_file=in_file,
-        in_file_relpath=anat.bids_relpath,
+        bids_relpath=anat.bids_relpath,
         cwd=cwd,
         iqms_parquet=parquet,
         iqms_sidecar=json,
