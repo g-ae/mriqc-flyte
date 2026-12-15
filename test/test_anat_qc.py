@@ -151,6 +151,7 @@ def test_anat_qc_wiring_and_seeds(tmp_path, monkeypatch, random_seed, seeded, no
             Reportlet(relpath="relpath/zoomed.svg", svg=file("zoomed.svg")),
             Reportlet(relpath="relpath/background.svg", svg=file("background.svg")),
         ],
+        "individual_report": file("report.html"),
     }
     for name, result in results.items():
         monkeypatch.setattr(anat, name, fake(name, result))
@@ -233,6 +234,22 @@ def test_anat_qc_wiring_and_seeds(tmp_path, monkeypatch, random_seed, seeded, no
 
     uploaded = None if no_sub else {"in_iqms": "iqms.parquet", "settings": names(settings)}
     assert names(calls.get("upload_iqms")) == uploaded
+
+    assert names(calls["individual_report"]) == {
+        "anat": names(anatinput),
+        "iqms": {"iqms": "iqms.parquet", "sidecar": "sidecar.json"},
+        "reportlets": [
+            {
+                "relpath": "relpath/zoomed.svg",
+                "svg": "zoomed.svg",
+            },
+            {
+                "relpath": "relpath/background.svg",
+                "svg": "background.svg",
+            },
+        ],
+        "settings": names(settings),
+    }
     assert names(outputs) == {
         "iqms": {"iqms": "iqms.parquet", "sidecar": "sidecar.json"},
         "reportlets": [
@@ -245,4 +262,5 @@ def test_anat_qc_wiring_and_seeds(tmp_path, monkeypatch, random_seed, seeded, no
                 "svg": "background.svg",
             },
         ],
+        "html_report": "report.html",
     }

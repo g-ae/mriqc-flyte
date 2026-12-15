@@ -33,7 +33,13 @@ from flyte.io import File
 
 from mriqc_flyte.anat import anat_qc
 from mriqc_flyte.env import anat_env
-from mriqc_flyte.models import AnatInput, IQMFiles, anat_input_from_path
+from mriqc_flyte.models import (
+    AnatInput,
+    AnatQC,
+    IQMFiles,
+    Reportlet,
+    anat_input_from_path,
+)
 from mriqc_flyte.settings import AnatSettings
 
 # MRIQC's query for the structural scans (Pointers), with T1w and T2w only: no FLAIR
@@ -75,7 +81,7 @@ def iqm_relpaths(bids_relpath: str) -> tuple[str, str]:
 
 
 @anat_env.task
-async def main(inputs: list[AnatInput], settings: AnatSettings, output_dir: str) -> list[IQMFiles]:
+async def main(inputs: list[AnatInput], settings: AnatSettings, output_dir: str) -> list[AnatQC]:
     """
     Gather ``anat_qc`` runs over the ``inputs`` list.
 
@@ -89,28 +95,76 @@ async def main(inputs: list[AnatInput], settings: AnatSettings, output_dir: str)
         *[anat_qc(anat=anatinput, settings=settings) for anatinput in inputs]
     )
 
-    iqm_files = [out.iqms for out in outputs]
+    iqm_files = [qc.iqms for qc in outputs]
+    reportlets = [qc.reportlets for qc in outputs]
+    reports = [qc.html_report for qc in outputs]
 
     # copy result files to output_dir only if running locally
     if flyte.ctx().mode == "local":
-        out = []
-        for i, iqm in enumerate(iqm_files):
-            file_names = iqm_relpaths(inputs[i].bids_relpath)
+        out_iqms = []
+        out_reportlets = []
+        out_reports = []
+        for i, aqc in enumerate(outputs):
+            iqms, reportlets, report = (
+                aqc.iqms,
+                aqc.reportlets,
+                aqc.html_report,
+            )
             output_path = Path(output_dir)
 
-            file_names = (output_path / file_names[0], output_path / file_names[1])
+            # iqms
+            iqm_filenames = iqm_relpaths(inputs[i].bids_relpath)
 
-            os.makedirs(file_names[0].parent, exist_ok=True)
+            iqm_filenames = (
+                output_path / iqm_filenames[0],
+                output_path / iqm_filenames[1],
+            )
 
-            shutil.copyfile(iqm.iqms.path, file_names[0])
-            shutil.copyfile(iqm.sidecar.path, file_names[1])
+            os.makedirs(iqm_filenames[0].parent, exist_ok=True)
 
-            out.append(
+            shutil.copyfile(iqms.iqms.path, iqm_filenames[0])
+            shutil.copyfile(iqms.sidecar.path, iqm_filenames[1])
+
+            out_iqms.append(
                 IQMFiles(
-                    iqms=File.from_local_sync(file_names[0]),
-                    sidecar=File.from_local_sync(file_names[1]),
+                    iqms=File.from_local_sync(iqm_filenames[0]),
+                    sidecar=File.from_local_sync(iqm_filenames[1]),
                 )
             )
-        iqm_files = out
 
-    return iqm_files
+            # reportlets
+            rep_filenames = [r.relpath for r in reportlets]
+
+            rep_filenames = [output_path / r for r in rep_filenames]
+
+            current_reportlets = []
+
+            for reportlet_index, filename in enumerate(rep_filenames):
+                os.makedirs(filename.parent, exist_ok=True)
+
+                shutil.copyfile(reportlets[reportlet_index].svg.path, filename)
+
+                current_reportlets.append(
+                    Reportlet(
+                        relpath=reportlets[reportlet_index].relpath,
+                        svg=File.from_local_sync(filename),
+                    )
+                )
+
+            out_reportlets.append(current_reportlets)
+
+            # html_report
+            report_filename = str(report.path).split("/")[-1]
+
+            shutil.copyfile(report.path, output_path / report_filename)
+
+            out_reports.append(File.from_local_sync(output_path / report_filename))
+
+        iqm_files = out_iqms
+        reportlets = out_reportlets
+        reports = out_reports
+
+    return [
+        AnatQC(iqms=tiqms, reportlets=treportlets, html_report=treport)
+        for tiqms, treportlets, treport in zip(iqm_files, reportlets, reports, strict=True)
+    ]

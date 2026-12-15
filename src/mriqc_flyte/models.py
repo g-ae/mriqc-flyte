@@ -203,3 +203,5 @@ class AnatQC:
     """The IQM table and its sidecar (``compute_iqms``)"""
     reportlets: list[Reportlet]
     """The figures of the visual report (``anat_report``)"""
+    html_report: File
+    """The HTML file containing the report"""

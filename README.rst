@@ -135,8 +135,9 @@ inputs and launches the workflow:
    ).outputs()[0]
 
    for out in outputs:
-      print(out.iqms.path)
-      print(out.sidecar.path)
+      print(out.iqms.iqms.path)
+      print(out.iqms.sidecar.path)
+      print(out.html_report.path)
 
 You can then run the script using:
 
