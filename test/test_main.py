@@ -129,12 +129,14 @@ def test_main_copies(tmp_path, monkeypatch, baseline_settings):
         work.mkdir(parents=True)
         (work / "table").write_text(f"{anat.bids_relpath} table")
         (work / "sidecar").write_text(f"{anat.bids_relpath} sidecar")
+        (work / "html_report").write_text(f"{anat.bids_relpath} html_report")
         return AnatQC(
             iqms=IQMFiles(
                 iqms=File.from_local_sync(str(work / "table")),
                 sidecar=File.from_local_sync(str(work / "sidecar")),
             ),
             reportlets=[],
+            html_report=File.from_local_sync(str(work / "html_report")),
         )
 
     monkeypatch.setattr("mriqc_flyte.main.anat_qc", stand_in)
