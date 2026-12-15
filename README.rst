@@ -177,6 +177,51 @@ above:
    df = pd.read_parquet("/out/sub-50137/anat/sub-50137_T1w+iqms.parquet")
    print(df.head())
 
+Messages you can ignore
+~~~~~~~~~~~~~~~~~~~~~~~
+
+Here's a proposal for how to filter out MRIQC's logging output:
+
+- ``INFO`` traces report progress and ignoring them is completely safe, for example:
+
+.. code-block:: text
+
+   INFO     | nipype.interface | stdout 2026-12-13T09:58:08.537620:Masked image saved to: clipped_corrected_desc-brain.nii.gz
+
+- ``SyntaxWarning: invalid escape sequence '\.'``, from svgutils, the first time a report is drawn. Since Python 3.12, Python warns about the backslash in one of svgutils' regular expressions, which still matches what it should:
+
+  .. code-block:: text
+
+     /app/.pixi/envs/mriqc/lib/python3.13/site-packages/svgutils/compose.py:379: SyntaxWarning: invalid escape sequence '\.'
+       m = re.match("([0-9]+\.?[0-9]*)([a-z]+)", measure)
+
+- Many nipype-issued warnings are innocuous and/or not actionable by the user, for example, this one about the variability of the background:
+
+  .. code-block:: text
+
+     WARNING  | nipype.interface | Estimated signal variation in the background was too small (MAD=0.0, sigma=29.0423)
+
+- Nipype-issued `INFO` traces only surface routine tooling outputs:
+
+  .. code-block:: text
+
+     INFO     | nipype.interface | stderr 2026-12-14T22:59:12.763375:*+ WARNING: Using the 'Classic' Gaussian FWHM is not recommended :(
+     INFO     | nipype.interface | stderr 2026-12-14T22:59:12.764688:*+ WARNING:   If you are performing spatial transformations on an oblique dset,
+     INFO     | nipype.interface | stderr 2026-12-14T22:59:12.938338:*+ WARNING: -demed and/or -corder and/or -unif ignored: only 1 input sub-bricks
+     INFO     | nipype.interface | stderr 2026-12-14T22:59:18.386407:sh: 1: 1dplot: not found
+
+Known differences from MRIQC
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Some differences from MRIQC are by design:
+
+- Human scans only: MRIQC 26.1 also takes rat scans (``--species rat``).
+- ``T1w`` and ``T2w`` only: MRIQC 26.1 also accepts ``FLAIR`` images.
+- Local mode only
+- No HTML report: the port saves the report's two mosaics as reportlets, but it doesn't build the final HTML report at the time of merging this PR.
+
+See `docs/parity-smri.md <docs/parity-smri.md>`__ for how the port's IQMs compare with MRIQC's on the test ``T1w``.
+
 Contributing
 ------------
 See `CONTRIBUTING.md <CONTRIBUTING.md>`__. This project follows the
