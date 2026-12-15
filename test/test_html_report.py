@@ -23,6 +23,7 @@
 """Tests for the HTML report task"""
 
 import os
+import shutil
 from pathlib import Path
 
 import pytest
@@ -61,3 +62,33 @@ def test_html_report(tmp_path):
     )
 
     assert Path(new_report).read_text() == Path(run1 / "out" / "sub-50137_T1w.html").read_text()
+
+    # The same scan as sub-01, in the same process: MRIQC builds its BIDS layout once per
+    # process, and a report that reused the first layout would not find this scan
+    renamed = tmp_path / "renamed"
+    renamed.mkdir()
+    shutil.copyfile(test_input.in_file.path, renamed / "sub-01_T1w.nii.gz")
+    shutil.copyfile(
+        run1 / "out" / "sub-50137" / "anat" / "sub-50137_T1w+iqms.parquet",
+        renamed / "sub-01_T1w+iqms.parquet",
+    )
+    sidecar = run1 / "out" / "sub-50137" / "anat" / "sub-50137_T1w+iqms.json"
+    (renamed / "sub-01_T1w+iqms.json").write_text(sidecar.read_text().replace("50137", "01"))
+    renamed_reportlets = {}
+    for relpath, svg in reportlets.items():
+        copy = renamed / Path(svg).name.replace("50137", "01")
+        shutil.copyfile(svg, copy)
+        renamed_reportlets[relpath.replace("50137", "01")] = str(copy)
+
+    second_report = individual_report_impl(
+        str(renamed / "sub-01_T1w.nii.gz"),
+        "sub-01/anat/sub-01_T1w.nii.gz",
+        tmp_path / "second",
+        str(renamed / "sub-01_T1w+iqms.parquet"),
+        str(renamed / "sub-01_T1w+iqms.json"),
+        renamed_reportlets,
+        dsname="<unset>",
+    )
+
+    expected = Path(run1 / "out" / "sub-50137_T1w.html").read_text().replace("50137", "01")
+    assert Path(second_report).read_text() == expected
