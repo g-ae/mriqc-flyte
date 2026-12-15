@@ -764,9 +764,12 @@ async def anat_qc(anat: AnatInput, settings: AnatSettings) -> AnatQC:
         settings=settings,
     )
 
+    report = await individual_report(anat=anat, iqms=iqmswf, reportlets=reportlets)
+
     return AnatQC(
         iqms=iqmswf,
         reportlets=reportlets,
+        html_report=report,
     )
 
 
@@ -860,3 +863,104 @@ async def anat_report(
     )
 
     return [zoomed, noise]
+
+
+def individual_report_impl(
+    in_file: str,
+    bids_relpath: str | Path,
+    cwd: str | Path,
+    iqms_parquet: str,
+    iqms_sidecar: str,
+    reportlets: list[str],
+) -> str:
+    """
+    Creates the HTML report
+
+    Creates the needed tree in the CWD:
+    ```text
+    individual_report-_yona8t9
+    ├── bids
+    │   └── sub-50137
+    │       └── anat
+    │           └── sub-50137_T1w.nii.gz
+    ├── out
+    │   └── sub-50137
+    │       └── anat
+    │           ├── sub-50137_T1w+iqms.json
+    │           └── sub-50137_T1w+iqms.parquet
+    └── work
+        └── reportlets
+            └── sub-50137
+                └── figures
+                    ├── sub-50137_desc-background_T1w.svg
+                    └── sub-50137_desc-zoomed_T1w.svg
+    ```
+
+    For the report to work later, it should be copied to ``/out/sub-xxx.html``,
+    with figures copied to ``out/sub-xxx/figures/...svg``
+    """
+    from bids import BIDSLayout
+    from mriqc import config
+    from mriqc.reports.individual import _single_report
+
+    bids_relpath = Path(bids_relpath)
+    figures_relpath = Path(str(bids_relpath.parent).replace("anat", "figures"))
+
+    # needed folders
+    cwd = Path(cwd)
+    (cwd / "bids" / bids_relpath.parent).mkdir(parents=True, exist_ok=True)
+    (cwd / "out" / bids_relpath.parent).mkdir(parents=True, exist_ok=True)
+    (cwd / "work" / "reportlets" / figures_relpath).mkdir(parents=True, exist_ok=True)
+
+    config.execution.bids_dir = cwd / "bids"
+    config.execution.output_dir = cwd / "out"
+    config.execution.work_dir = cwd / "work"
+
+    # bids dataset directory + nii.gz file
+    shutil.copyfile(in_file, config.execution.bids_dir / bids_relpath)
+
+    config.execution.layout = BIDSLayout(config.execution.bids_dir, validate=False)
+
+    # _single_report reads the files in /out/relpath.parquet and json,
+    # and /work/reportlets/*.svg
+    # so need to create the files there
+    # copy parquet
+    shutil.copyfile(
+        iqms_parquet,
+        config.execution.output_dir / bids_relpath.parent / iqms_parquet.split("/")[-1],
+    )
+    # copy json sidecar
+    shutil.copyfile(
+        iqms_sidecar,
+        config.execution.output_dir / bids_relpath.parent / iqms_sidecar.split("/")[-1],
+    )
+
+    # copy reportlets
+    for r in reportlets:
+        filename = r.split("/")[-1]
+        shutil.copyfile(r, config.execution.work_dir / "reportlets" / figures_relpath / filename)
+
+    return _single_report(config.execution.bids_dir / bids_relpath)
+
+
+@anat_env.task
+async def individual_report(anat: AnatInput, iqms: IQMFiles, reportlets: list[Reportlet]) -> File:
+    in_file, parquet, json, reps = await localize(
+        anat.in_file,
+        iqms.iqms,
+        iqms.sidecar,
+        [reportlet.svg for reportlet in reportlets],
+    )
+
+    cwd = new_workdir(tempfile.gettempdir(), "individual_report")
+
+    report = individual_report_impl(
+        in_file=in_file,
+        in_file_relpath=anat.bids_relpath,
+        cwd=cwd,
+        iqms_parquet=parquet,
+        iqms_sidecar=json,
+        reportlets=reps,
+    )
+
+    return await upload(report)
