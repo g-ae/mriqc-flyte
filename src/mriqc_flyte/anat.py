@@ -944,7 +944,7 @@ def individual_report_impl(
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(svg, target)
 
-    return _single_report(config.execution.bids_dir / bids_relpath)
+    return str(_single_report(config.execution.bids_dir / bids_relpath))
 
 
 @anat_env.task
