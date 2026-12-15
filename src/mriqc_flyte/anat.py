@@ -764,7 +764,9 @@ async def anat_qc(anat: AnatInput, settings: AnatSettings) -> AnatQC:
         settings=settings,
     )
 
-    report = await individual_report(anat=anat, iqms=iqmswf, reportlets=reportlets)
+    report = await individual_report(
+        anat=anat, iqms=iqmswf, reportlets=reportlets, settings=settings
+    )
 
     return AnatQC(
         iqms=iqmswf,
@@ -872,6 +874,7 @@ def individual_report_impl(
     iqms_parquet: str,
     iqms_sidecar: str,
     reportlets: list[str],
+    dsname: str,
 ) -> str:
     """
     Creates the HTML report
@@ -915,6 +918,7 @@ def individual_report_impl(
     config.execution.bids_dir = cwd / "bids"
     config.execution.output_dir = cwd / "out"
     config.execution.work_dir = cwd / "work"
+    config.execution.dsname = dsname
 
     # bids dataset directory + nii.gz file
     shutil.copyfile(in_file, config.execution.bids_dir / bids_relpath)
@@ -944,7 +948,9 @@ def individual_report_impl(
 
 
 @anat_env.task
-async def individual_report(anat: AnatInput, iqms: IQMFiles, reportlets: list[Reportlet]) -> File:
+async def individual_report(
+    anat: AnatInput, iqms: IQMFiles, reportlets: list[Reportlet], settings: AnatSettings
+) -> File:
     in_file, parquet, json, reps = await localize(
         anat.in_file,
         iqms.iqms,
@@ -961,6 +967,7 @@ async def individual_report(anat: AnatInput, iqms: IQMFiles, reportlets: list[Re
         iqms_parquet=parquet,
         iqms_sidecar=json,
         reportlets=reps,
+        dsname=settings.dsname,
     )
 
     return await upload(report)

@@ -248,6 +248,7 @@ def test_anat_qc_wiring_and_seeds(tmp_path, monkeypatch, random_seed, seeded, no
                 "svg": "background.svg",
             },
         ],
+        "settings": names(settings),
     }
     assert names(outputs) == {
         "iqms": {"iqms": "iqms.parquet", "sidecar": "sidecar.json"},

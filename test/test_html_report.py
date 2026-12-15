@@ -54,6 +54,7 @@ def test_html_report(tmp_path):
         str(run1 / "out" / Path(relpath).parent / "sub-50137_T1w+iqms.parquet"),
         str(run1 / "out" / Path(relpath).parent / "sub-50137_T1w+iqms.json"),
         reportlets,
+        dsname="<unset>",
     )
 
     assert Path(new_report).read_text() == Path(run1 / "out" / "sub-50137_T1w.html").read_text()
