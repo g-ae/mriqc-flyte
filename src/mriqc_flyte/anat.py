@@ -899,8 +899,9 @@ def individual_report_impl(
                     └── sub-50137_desc-zoomed_T1w.svg
     ```
 
-    For the report to work later, it should be copied to ``/out/sub-xxx.html``,
-    with figures copied to ``out/sub-xxx/figures/...svg``
+    ``reportlets`` maps each figure's path under ``work/reportlets`` (its ``Reportlet.relpath``)
+    to its file. The HTML links each figure at that path next to it: nireports copies them
+    there in ``out/``, and ``main`` in its output folder.
     """
     from bids import BIDSLayout
     from mriqc import config
@@ -950,6 +951,11 @@ def individual_report_impl(
 async def individual_report(
     anat: AnatInput, iqms: IQMFiles, reportlets: list[Reportlet], settings: AnatSettings
 ) -> File:
+    """Build the scan's HTML report with ``individual_report_impl``.
+
+    The HTML links its figures at each reportlet's ``relpath``, next to it; ``main`` copies
+    them there in local mode.
+    """
     in_file, parquet, json, reps = await localize(
         anat.in_file,
         iqms.iqms,
